@@ -37,6 +37,7 @@ export interface GtaMenuProps {
   onLeaveRoom: () => void;
   onChangeDriverName: (name: string) => void;
   onClearRoomUrl?: () => void;
+  onBackToMenu?: () => void;
 }
 
 export type MenuTab = "PLAY" | "LEVELS" | "SETUP" | "MULTIPLAYER";
@@ -149,6 +150,7 @@ export default function GtaMenu({
   onLeaveRoom,
   onChangeDriverName,
   onClearRoomUrl,
+  onBackToMenu,
 }: GtaMenuProps) {
   const [activeTab, setActiveTab] = useState<MenuTab>(initialTab);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
@@ -582,6 +584,17 @@ export default function GtaMenu({
           <div className="gta-header-meta">
             <span>BEST {bestLapFormatted}</span>
           </div>
+          {onBackToMenu && (
+            <button
+              className="racing-menu-hub-btn"
+              onClick={onBackToMenu}
+              title="Return to Arcade Game Hub"
+              style={{ position: "static", marginLeft: "10px" }}
+            >
+              <span>🕹️</span>
+              <span>ARCADE MENU</span>
+            </button>
+          )}
         </div>
       </header>
 

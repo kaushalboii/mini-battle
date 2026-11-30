@@ -35,7 +35,11 @@ function savePref(key: string, val: unknown) {
   }
 }
 
-export default function RacingGame() {
+interface RacingGameProps {
+  onBackToMenu?: () => void;
+}
+
+export default function RacingGame({ onBackToMenu }: RacingGameProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<GameInstance | null>(null);
   const meshRef = useRef<MeshNetworkManager | null>(null);
@@ -552,6 +556,18 @@ export default function RacingGame() {
 
           <div className="gta-hud-top-right">
             <div className="gta-hud-action-row">
+              {onBackToMenu && (
+                <button
+                  className="gta-hud-btn"
+                  onClick={onBackToMenu}
+                  onMouseEnter={() => GtaAudio.playHover()}
+                  title="Return to Arcade Hub Menu"
+                  style={{ background: "#f59e0b", color: "#000", fontWeight: 900 }}
+                >
+                  <span className="gta-btn-label">🕹️ ARCADE MENU</span>
+                </button>
+              )}
+
               <button
                 className="gta-hud-btn"
                 onClick={handleCycleCamera}
@@ -740,6 +756,7 @@ export default function RacingGame() {
             }
           }}
           onChangeDriverName={(name) => meshRef.current?.setDriverName(name)}
+          onBackToMenu={onBackToMenu}
         />
       )}
     </div>

@@ -1,0 +1,410 @@
+/* Ball Guys — Retro Arcade Neon Grid & UI Theme */
+
+.ball-guys-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0c1222;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  font-family: 'Chakra Petch', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Background Cyber Grid */
+.ball-guys-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+.ball-guys-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+/* Top Header Bar */
+.bg-header-bar {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.bg-header-bar > * {
+  pointer-events: auto;
+}
+
+.bg-score-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bg-score-main {
+  font-size: 26px;
+  font-weight: 800;
+  color: #4ade80;
+  text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+  letter-spacing: 0.5px;
+}
+
+.bg-score-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: 0.5px;
+}
+
+.bg-combo-banner {
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  color: #38bdf8;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+  margin-top: 4px;
+  animation: bgPulse 0.4s ease-out;
+}
+
+@keyframes bgPulse {
+  0% { transform: scale(0.85); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* Next Ball Panel */
+.bg-right-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.bg-menu-btn {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.bg-menu-btn:hover {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #000;
+  transform: translateY(-1px);
+}
+
+.bg-next-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 10px;
+  padding: 8px 14px;
+  backdrop-filter: blur(4px);
+}
+
+.bg-next-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.5px;
+}
+
+.bg-next-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+  transition: all 0.2s ease;
+}
+
+.bg-ability-wheel-btn {
+  background: #2563eb;
+  border: 2px solid #60a5fa;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 0 15px rgba(37, 99, 235, 0.6);
+  transition: transform 0.15s ease, background 0.15s;
+}
+
+.bg-ability-wheel-btn:hover {
+  transform: scale(1.05);
+  background: #1d4ed8;
+}
+
+.bg-ability-wheel-btn .wheel-badge {
+  background: #facc15;
+  color: #000;
+  font-weight: 900;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border: 2px solid #fff;
+}
+
+.bg-ability-wheel-btn .wheel-text {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+/* Bottom Progress Track */
+.bg-bottom-container {
+  position: absolute;
+  bottom: 12px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.bg-bottom-container > * {
+  pointer-events: auto;
+}
+
+.bg-evolution-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 6px 14px;
+  border-radius: 20px;
+  backdrop-filter: blur(6px);
+}
+
+.bg-evo-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+}
+
+.bg-evo-dot.active {
+  border-color: #ffffff;
+  transform: scale(1.25);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.bg-evo-arrow {
+  color: #38bdf8;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* Hotbar Abilities Bar */
+.bg-hotbar {
+  display: flex;
+  gap: 12px;
+}
+
+.bg-hotbar-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  width: 58px;
+  height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #ffffff;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.bg-hotbar-btn.btn-q {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.25);
+}
+.bg-hotbar-btn.btn-w {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.25);
+}
+.bg-hotbar-btn.btn-e {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.25);
+}
+.bg-hotbar-btn.btn-r {
+  border-color: #94a3b8;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.bg-hotbar-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  filter: brightness(1.25);
+}
+
+.bg-hotbar-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.bg-hotbar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bg-key-badge {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  background: #facc15;
+  color: #000;
+  font-size: 9px;
+  font-weight: 900;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bg-icon {
+  font-size: 18px;
+}
+
+.bg-count {
+  font-size: 10px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Modals & Overlays */
+.bg-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  backdrop-filter: blur(5px);
+}
+
+.bg-modal-card {
+  background: #111827;
+  border: 2px solid #38bdf8;
+  border-radius: 14px;
+  padding: 24px;
+  max-width: 380px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 0 35px rgba(56, 189, 248, 0.4);
+}
+
+.bg-modal-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: #38bdf8;
+  margin-bottom: 8px;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+}
+
+.bg-modal-desc {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 20px;
+}
+
+.bg-draft-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.bg-draft-card {
+  background: rgba(31, 41, 55, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.bg-draft-card:hover {
+  background: #1e3a8a;
+  border-color: #60a5fa;
+  transform: scale(1.02);
+}
+
+.bg-draft-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #facc15;
+}
+
+.bg-draft-text {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.bg-action-btn-gold {
+  background: #eab308;
+  color: #000;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.bg-action-btn-gold:hover {
+  background: #facc15;
+  transform: translateY(-2px);
+}
