@@ -128,6 +128,10 @@ export interface PhysicalBall {
   elasticity: number;
   rotation: number;
   vRot: number;
+  jiggleAmp: number;
+  jigglePhase: number;
+  jiggleFreq: number;
+  jiggleAngle: number;
   squashX: number;
   squashY: number;
   squashVx: number;
@@ -136,7 +140,10 @@ export interface PhysicalBall {
   spawnScale: number;
   eyeLookX: number;
   eyeLookY: number;
+  eyeLagX: number;
+  eyeLagY: number;
   blinkTimer: number;
+  isBlinking: boolean;
   isHeavy?: boolean;
 }
 
