@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { GtaAudio } from "../utils/gtaAudio";
-import { CAMERA_MODES } from "../game/pixi-racing/Camera";
-import { TRACK_DEFINITIONS, TRACK_LIST } from "../game/pixi-racing/Track";
-import { formatLapTime } from "../game/pixi-racing/LapTimer";
-import type { MeshStateSnapshot } from "../game/multiplayer/MeshNetwork";
+import { CAMERA_MODES } from "../engine/Camera";
+import { TRACK_DEFINITIONS, TRACK_LIST } from "../engine/Track";
+import { formatLapTime } from "../engine/LapTimer";
+import type { MeshStateSnapshot } from "../multiplayer/MeshNetwork";
 
 export interface GtaMenuProps {
   isOpen: boolean;

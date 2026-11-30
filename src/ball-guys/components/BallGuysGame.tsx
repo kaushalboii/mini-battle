@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BallPhysicsWorld } from "../../game/ball-guys/BallPhysics";
-import { BALL_TIERS, type BallTier } from "../../game/ball-guys/BallTypes";
-import { BallAudio } from "../../game/ball-guys/BallAudio";
-import "../../styles/ball-guys.css";
+import { BallPhysicsWorld } from "../engine/BallPhysics";
+import { BALL_TIERS, type BallTier } from "../engine/BallTypes";
+import { BallAudio } from "../engine/BallAudio";
+import "../styles/ball-guys.css";
 
 interface BallGuysGameProps {
   onBackToMenu: () => void;

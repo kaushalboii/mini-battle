@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import RacingGame from "./RacingGame";
-import BallGuysGame from "./BallGuys/BallGuysGame";
-import "../styles/arcade-hub.css";
+import RacingGame from "../racing/components/RacingGame";
+import BallGuysGame from "../ball-guys/components/BallGuysGame";
+import "./arcade-hub.css";
 
 type ActiveGame = "menu" | "racing" | "ball-guys";
 

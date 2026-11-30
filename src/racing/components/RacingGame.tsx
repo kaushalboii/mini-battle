@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { initRacingGame, type GameInstance } from "../game/pixi-racing/initGame";
-import { CAMERA_MODES } from "../game/pixi-racing/Camera";
-import { TRACK_DEFINITIONS } from "../game/pixi-racing/Track";
+import { initRacingGame, type GameInstance } from "../engine/initGame";
+import { CAMERA_MODES } from "../engine/Camera";
+import { TRACK_DEFINITIONS } from "../engine/Track";
 import {
   MeshNetworkManager,
   type MeshStateSnapshot,
-} from "../game/multiplayer/MeshNetwork";
+} from "../multiplayer/MeshNetwork";
 import GtaMenu, { type MenuTab } from "./GtaMenu";
 import { GtaAudio } from "../utils/gtaAudio";
 import "../styles/racing.css";

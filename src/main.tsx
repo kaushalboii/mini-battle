@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import ArcadeHub from "./components/ArcadeHub";
-import "./styles/racing.css";
-import "./styles/arcade-hub.css";
-import "./styles/ball-guys.css";
+import ArcadeHub from "./launcher/ArcadeHub";
+import "./launcher/arcade-hub.css";
+import "./racing/styles/racing.css";
+import "./ball-guys/styles/ball-guys.css";
 
 createRoot(document.getElementById("root")!).render(<ArcadeHub />);
