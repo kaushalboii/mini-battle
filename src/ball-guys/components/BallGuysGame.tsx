@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BallPhysicsWorld } from "../engine/BallPhysics";
-import { BALL_TIERS } from "../engine/BallTypes";
+import { BallPhysicsWorld, MergeEvent } from "../engine/BallPhysics";
+import { BALL_TIERS, PhysicalBall } from "../engine/BallTypes";
 import { BallAudio } from "../engine/BallAudio";
 import { GtaAudio } from "../../racing/utils/gtaAudio";
 import "../styles/ball-guys.css";
@@ -36,6 +36,8 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
   const [quakeCharges, setQuakeCharges] = useState(3);
   const [heavyCharges, setHeavyCharges] = useState(2);
   const [twinCharges, setTwinCharges] = useState(2);
+  const [shockwaveCharges, setShockwaveCharges] = useState(1);
+  const [gravityCharges, setGravityCharges] = useState(1);
   const [laserActive, setLaserActive] = useState(true);
   const [isHeavyNext, setIsHeavyNext] = useState(false);
   const [unlockedTiers, setUnlockedTiers] = useState<number[]>([1, 2]);
@@ -47,9 +49,9 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
     const world = worldRef.current;
     world.reset();
 
-    world.onMerge = (newTier, _x, _y, comboCount) => {
-      const cfg = BALL_TIERS[newTier - 1] || BALL_TIERS[BALL_TIERS.length - 1];
-      const pts = cfg.score * comboCount;
+    world.onMerge = (event: MergeEvent) => {
+      const cfg = BALL_TIERS[event.tier - 1] || BALL_TIERS[BALL_TIERS.length - 1];
+      const pts = cfg.score * event.combo;
 
       setScore((prev) => {
         const next = prev + pts;
@@ -62,15 +64,23 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
         return next;
       });
 
-      if (comboCount > 1) {
-        setCombo(comboCount);
+      if (event.combo > 1) {
+        setCombo(event.combo);
       }
 
-      setUnlockedTiers((prev) => (prev.includes(newTier) ? prev : [...prev, newTier]));
+      setUnlockedTiers((prev) => (prev.includes(event.tier) ? prev : [...prev, event.tier]));
+    };
+
+    world.onTierUnlock = (tier: number) => {
+      setUnlockedTiers((prev) => (prev.includes(tier) ? prev : [...prev, tier]));
     };
 
     world.onGameOver = () => {
       setIsGameOver(true);
+    };
+
+    world.onScreenShake = () => {
+      // Screen shake is handled in render via getScreenShakeOffset
     };
 
     return () => {
@@ -145,6 +155,9 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
       const { centerX, topY, topWidth, bottomWidth, height, dangerLineY } = world.bounds;
       const bottomY = topY + height;
 
+      // Get screen shake offset
+      const shake = world.getScreenShakeOffset();
+
       // Physics update
       if (!isGameOver) {
         world.update(dt, mousePosRef.current.x, mousePosRef.current.y);
@@ -152,6 +165,10 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
 
       // Clear frame
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      // Apply screen shake
+      ctx.save();
+      ctx.translate(shake.x, shake.y);
 
       // 1. Draw Basket Interior Glass
       const leftTopX = centerX - topWidth * 0.5;
@@ -249,7 +266,7 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
         ctx.restore();
       }
 
-      // 5. Draw Living Balls with Authentic JIGGLE Soft-Body Dynamics
+      // 5. Draw Living Balls with Enhanced GIGGLE Soft-Body Dynamics
       for (const b of world.balls) {
         if (b.isMerging) continue;
         const cfg = BALL_TIERS[b.tier - 1] || BALL_TIERS[BALL_TIERS.length - 1];
@@ -257,15 +274,62 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
         ctx.save();
         ctx.translate(b.x, b.y);
 
-        // --- AUTHENTIC JIGGLE DEFORMATION ALONG IMPACT NORMAL ---
-        ctx.rotate(b.jiggleAngle);
+        // --- ENHANCED GIGGLE DEFORMATION WITH SQUISH DIRECTION ---
         const jiggleOsc = Math.cos(b.jigglePhase);
-        const squash = 1 - b.jiggleAmp * jiggleOsc;
-        const stretch = 1 + b.jiggleAmp * jiggleOsc;
-        ctx.scale(squash * b.spawnScale, stretch * b.spawnScale);
+        const wobbleOsc = Math.sin(b.wobblePhase || 0) * (b.wobbleAmp || 0);
+
+        // Main jiggle deformation
+        const squashJiggle = 1 - b.jiggleAmp * jiggleOsc * 0.5;
+        const stretchJiggle = 1 + b.jiggleAmp * jiggleOsc * 0.5;
+
+        // Directional squish from impacts
+        const squishDirX = b.squishDirX || 0;
+        const squishDirY = b.squishDirY || 1;
+        const squishAmount = Math.max(0, b.jiggleAmp * 0.3);
+
+        // Velocity-based stretch
+        const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+        const velStretch = Math.min(0.15, speed / 2500);
+        const velAngle = Math.atan2(b.vy, b.vx);
+
+        ctx.rotate(b.jiggleAngle);
+        ctx.scale(squashJiggle * b.spawnScale, stretchJiggle * b.spawnScale);
+
+        // Apply directional squish
+        if (squishAmount > 0.01) {
+          ctx.scale(1 - squishAmount * Math.abs(squishDirX), 1 + squishAmount * Math.abs(squishDirY));
+        }
+
+        // Velocity stretch
+        if (velStretch > 0.01) {
+          ctx.rotate(velAngle - b.jiggleAngle);
+          ctx.scale(1 - velStretch, 1 + velStretch * 0.5);
+          ctx.rotate(-(velAngle - b.jiggleAngle));
+        }
+
         ctx.rotate(-b.jiggleAngle + b.rotation);
 
         const r = b.radius;
+
+        // Draw motion trail
+        if (b.trailX && b.trailY && b.trailX.length > 1) {
+          for (let t = b.trailX.length - 1; t > 0; t--) {
+            const alpha = (t / b.trailX.length) * 0.15 * (1 - b.spawnScale + 0.5);
+            if (alpha < 0.02) continue;
+            const tr = r * (0.3 + 0.7 * t / b.trailX.length) * b.spawnScale;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.arc(b.trailX[t] - b.x, b.trailY[t] - b.y, tr, 0, Math.PI * 2);
+            if (b.isHeavy) {
+              ctx.fillStyle = "#475569";
+            } else {
+              ctx.fillStyle = cfg.color;
+            }
+            ctx.fill();
+            ctx.restore();
+          }
+        }
 
         // Ball Body & Specular Radial Gradient
         ctx.beginPath();
@@ -277,6 +341,14 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
           ironGrad.addColorStop(0.65, "#334155");
           ironGrad.addColorStop(1, "#0f172a");
           ctx.fillStyle = ironGrad;
+        } else if (b.tier >= 12 && b.hueShift !== undefined) {
+          // Prism ball - rainbow shifting
+          const hue = b.hueShift % 360;
+          const prismGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+          prismGrad.addColorStop(0, `hsl(${hue}, 80%, 70%)`);
+          prismGrad.addColorStop(0.5, `hsl(${(hue + 60) % 360}, 80%, 55%)`);
+          prismGrad.addColorStop(1, `hsl(${(hue + 120) % 360}, 60%, 35%)`);
+          ctx.fillStyle = prismGrad;
         } else {
           const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r);
           grad.addColorStop(0, cfg.highlightColor);
@@ -286,17 +358,26 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
         }
 
         ctx.fill();
-        ctx.lineWidth = Math.max(2.8, r * 0.08);
+        ctx.lineWidth = Math.max(2.8, r * 0.07);
         ctx.strokeStyle = "#090d16";
         ctx.stroke();
 
-        // High-Gloss Specular Rim
+        // High-Gloss Specular Rim (dynamic based on mood)
+        const rimAlpha = b.mood === "excited" ? 0.5 : b.mood === "surprised" ? 0.3 : 0.4;
         ctx.beginPath();
         ctx.ellipse(-r * 0.28, -r * 0.35, r * 0.3, r * 0.15, -0.4, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.fillStyle = `rgba(255, 255, 255, ${rimAlpha})`;
         ctx.fill();
 
-        // Living Expressive Cartoon Eyes
+        // Secondary highlight for extra juiciness
+        if (b.mood === "excited" || b.mood === "happy") {
+          ctx.beginPath();
+          ctx.ellipse(r * 0.2, r * 0.25, r * 0.12, r * 0.08, 0.3, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+          ctx.fill();
+        }
+
+        // Living Expressive Cartoon Eyes with Mood
         if (!b.isHeavy) {
           const eyeOffX = r * 0.32;
           const eyeY = -r * 0.12;
@@ -307,6 +388,9 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
           const lookX = b.eyeLagX * (eyeR - pupilR);
           const lookY = b.eyeLagY * (eyeR - pupilR);
 
+          // Mood-based eye shapes
+          const mood = b.mood || "neutral";
+
           if (b.isBlinking) {
             // Cute Blink Curve Eyes (^ ^)
             ctx.beginPath();
@@ -315,7 +399,79 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
             ctx.lineWidth = 2.4;
             ctx.strokeStyle = "#090d16";
             ctx.stroke();
+          } else if (mood === "surprised") {
+            // Wide O eyes
+            ctx.beginPath();
+            ctx.arc(-eyeOffX, eyeY, eyeR * 1.1, 0, Math.PI * 2);
+            ctx.arc(eyeOffX, eyeY, eyeR * 1.1, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(-eyeOffX + lookX * 0.5, eyeY + lookY * 0.5, pupilR * 0.7, 0, Math.PI * 2);
+            ctx.arc(eyeOffX + lookX * 0.5, eyeY + lookY * 0.5, pupilR * 0.7, 0, Math.PI * 2);
+            ctx.fillStyle = "#090d16";
+            ctx.fill();
+          } else if (mood === "excited") {
+            // Sparkling star eyes
+            for (const ex of [-eyeOffX, eyeOffX]) {
+              // Star pupil
+              ctx.save();
+              ctx.translate(ex + lookX, eyeY + lookY);
+              ctx.rotate(now * 0.005);
+              ctx.beginPath();
+              for (let i = 0; i < 5; i++) {
+                const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+                const radius = i % 2 === 0 ? pupilR * 1.2 : pupilR * 0.5;
+                ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+              }
+              ctx.closePath();
+              ctx.fillStyle = "#090d16";
+              ctx.fill();
+              ctx.restore();
+            }
+            // Extra catchlights
+            ctx.beginPath();
+            ctx.arc(-eyeOffX + lookX - pupilR * 0.2, eyeY + lookY - pupilR * 0.2, pupilR * 0.4, 0, Math.PI * 2);
+            ctx.arc(-eyeOffX + lookX + pupilR * 0.3, eyeY + lookY - pupilR * 0.3, pupilR * 0.25, 0, Math.PI * 2);
+            ctx.arc(eyeOffX + lookX - pupilR * 0.2, eyeY + lookY - pupilR * 0.2, pupilR * 0.4, 0, Math.PI * 2);
+            ctx.arc(eyeOffX + lookX + pupilR * 0.3, eyeY + lookY - pupilR * 0.3, pupilR * 0.25, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+          } else if (mood === "sleepy") {
+            // Half-closed droopy eyes
+            ctx.beginPath();
+            ctx.arc(-eyeOffX, eyeY, eyeR * 0.9, 0.3, Math.PI - 0.3);
+            ctx.arc(eyeOffX, eyeY, eyeR * 0.9, 0.3, Math.PI - 0.3);
+            ctx.lineWidth = 2.4;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+          } else if (mood === "happy") {
+            // Happy squinted eyes with sparkle
+            ctx.beginPath();
+            ctx.arc(-eyeOffX, eyeY, eyeR * 0.85, 0.4, Math.PI - 0.4);
+            ctx.arc(eyeOffX, eyeY, eyeR * 0.85, 0.4, Math.PI - 0.4);
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+
+            // Happy pupils (crescent)
+            ctx.beginPath();
+            ctx.arc(-eyeOffX + lookX, eyeY + lookY + eyeR * 0.15, pupilR * 0.6, 0, Math.PI);
+            ctx.arc(eyeOffX + lookX, eyeY + lookY + eyeR * 0.15, pupilR * 0.6, 0, Math.PI);
+            ctx.fillStyle = "#090d16";
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(-eyeOffX + lookX - pupilR * 0.2, eyeY + lookY, pupilR * 0.35, 0, Math.PI * 2);
+            ctx.arc(eyeOffX + lookX - pupilR * 0.2, eyeY + lookY, pupilR * 0.35, 0, Math.PI * 2);
+            ctx.fill();
           } else {
+            // Default neutral eyes
             // Left Eye Sclera
             ctx.beginPath();
             ctx.arc(-eyeOffX, eyeY, eyeR, 0, Math.PI * 2);
@@ -359,13 +515,45 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
             ctx.fill();
           }
 
-          // Cute Reactive Mouth
+          // Cute Reactive Mouth with mood variations
           ctx.beginPath();
-          if (Math.abs(b.vy) > 160 || b.jiggleAmp > 0.25) {
-            // Surprised "O" mouth when squishing or falling fast
-            ctx.arc(0, r * 0.34, r * 0.12, 0, Math.PI * 2);
+          if (mood === "surprised" || Math.abs(b.vy) > 180 || b.jiggleAmp > 0.3) {
+            // Surprised "O" mouth
+            ctx.arc(0, r * 0.34, r * 0.14, 0, Math.PI * 2);
             ctx.fillStyle = "#090d16";
             ctx.fill();
+          } else if (mood === "happy") {
+            // Big happy smile
+            ctx.arc(0, r * 0.18, r * 0.22, 0.25, Math.PI - 0.25);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+
+            // Dimples
+            ctx.beginPath();
+            ctx.arc(-r * 0.3, r * 0.28, 2, 0, Math.PI * 2);
+            ctx.arc(r * 0.3, r * 0.28, 2, 0, Math.PI * 2);
+            ctx.fillStyle = "#090d16";
+            ctx.fill();
+          } else if (mood === "excited") {
+            // Wide open excited mouth
+            ctx.arc(0, r * 0.28, r * 0.16, 0, Math.PI * 2);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+
+            // Tongue
+            ctx.beginPath();
+            ctx.arc(0, r * 0.32, r * 0.08, 0, Math.PI);
+            ctx.fillStyle = "#f43f5e";
+            ctx.fill();
+          } else if (mood === "sleepy") {
+            // Tiny sleepy line
+            ctx.moveTo(-r * 0.1, r * 0.3);
+            ctx.lineTo(r * 0.1, r * 0.3);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
           } else {
             // Soft smile curve
             ctx.arc(0, r * 0.22, r * 0.18, 0.2, Math.PI - 0.2);
@@ -374,13 +562,21 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
             ctx.stroke();
           }
 
-          // High Tier Label (VII, VIII, IX, X, APEX)
+          // High Tier Label (VII, VIII, IX, X, APEX, VOID, PRISM)
           if (cfg.label) {
-            ctx.font = `800 ${Math.round(r * 0.34)}px system-ui, -apple-system, sans-serif`;
-            ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+            ctx.font = `800 ${Math.round(r * 0.32)}px system-ui, -apple-system, sans-serif`;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(cfg.label, 0, r * 0.62);
+            ctx.fillText(cfg.label, 0, r * 0.6);
+
+            // Label glow for mythic tiers
+            if (b.tier >= 11) {
+              ctx.shadowColor = cfg.color;
+              ctx.shadowBlur = 8;
+              ctx.fillText(cfg.label, 0, r * 0.6);
+              ctx.shadowBlur = 0;
+            }
           }
         } else {
           // Heavy Iron Ball Metallic Core Pattern
@@ -394,21 +590,61 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
           ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2);
           ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
           ctx.fill();
+
+          // Heavy label
+          ctx.font = `700 ${Math.round(r * 0.25)}px system-ui, -apple-system, sans-serif`;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("HEAVY", 0, r * 0.55);
         }
 
         ctx.restore();
       }
 
-      // 6. Draw Particles (Soft Pop Dust)
+      // 6. Draw Particles (Enhanced with types)
       for (const p of world.particles) {
         ctx.save();
         ctx.globalAlpha = p.alpha;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 6;
-        ctx.fill();
+        ctx.translate(p.x, p.y);
+
+        if (p.rotation !== undefined) {
+          ctx.rotate(p.rotation);
+        }
+
+        if (p.type === "confetti" && p.confettiShape) {
+          // Confetti rectangles/circles
+          if (p.confettiShape === "rect") {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-(p.confettiW || 4) / 2, -(p.confettiH || 8) / 2, p.confettiW || 4, p.confettiH || 8);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+          }
+        } else if (p.type === "sparkle" || p.type === "merge") {
+          // Sparkle star shape
+          ctx.beginPath();
+          for (let i = 0; i < 5; i++) {
+            const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+            const radius = i % 2 === 0 ? p.size : p.size * 0.4;
+            ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+          }
+          ctx.closePath();
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+        } else {
+          // Default circle
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 6;
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -553,6 +789,9 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
 
       ctx.restore();
 
+      // Restore screen shake transform
+      ctx.restore();
+
       animId = requestAnimationFrame(render);
     };
 
@@ -626,12 +865,20 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
         worldRef.current.spawnBall(activeTier, clawX + 22, worldRef.current.bounds.topY - 10);
       } else if (e.code === "KeyR") {
         setLaserActive((l) => !l);
+      } else if (e.code === "KeyT" && shockwaveCharges > 0) {
+        setShockwaveCharges((c) => c - 1);
+        const world = worldRef.current;
+        world.applyShockwave(clawX, world.bounds.topY + 60);
+      } else if (e.code === "KeyY" && gravityCharges > 0) {
+        setGravityCharges((c) => c - 1);
+        const world = worldRef.current;
+        world.applyGravityWell(clawX, world.bounds.topY + 60);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canDrop, isGameOver, clawX, activeTier, nextTier, isHeavyNext, quakeCharges, heavyCharges, twinCharges]);
+  }, [canDrop, isGameOver, clawX, activeTier, nextTier, isHeavyNext, quakeCharges, heavyCharges, twinCharges, shockwaveCharges, gravityCharges]);
 
   const restartGame = () => {
     worldRef.current.reset();
@@ -642,6 +889,8 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
     setQuakeCharges(3);
     setHeavyCharges(2);
     setTwinCharges(2);
+    setShockwaveCharges(1);
+    setGravityCharges(1);
     setIsGameOver(false);
     setCanDrop(true);
   };
@@ -826,6 +1075,50 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
               </svg>
               <span className="bg-count-tag">{laserActive ? "ON" : "OFF"}</span>
             </button>
+
+            {/* Shockwave (T) */}
+            <button
+              className="bg-action-btn"
+              disabled={shockwaveCharges <= 0}
+              onClick={() => {
+                if (shockwaveCharges > 0) {
+                  setShockwaveCharges((c) => c - 1);
+                  const world = worldRef.current;
+                  world.applyShockwave(clawX, world.bounds.topY + 60);
+                }
+              }}
+              title="Shockwave: Radial blast pushes balls outward (T)"
+            >
+              <span className="bg-key-tag">T</span>
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" />
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="13" />
+              </svg>
+              <span className="bg-count-tag">{shockwaveCharges}</span>
+            </button>
+
+            {/* Gravity Well (Y) */}
+            <button
+              className="bg-action-btn"
+              disabled={gravityCharges <= 0}
+              onClick={() => {
+                if (gravityCharges > 0) {
+                  setGravityCharges((c) => c - 1);
+                  const world = worldRef.current;
+                  world.applyGravityWell(clawX, world.bounds.topY + 60);
+                }
+              }}
+              title="Gravity Well: Pulls balls toward center (Y)"
+            >
+              <span className="bg-key-tag">Y</span>
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 8V4M12 20V16M8 12H4M16 12H20" strokeWidth="2" />
+                <path d="M16 16 12 12M8 16 12 12M16 8 12 12M8 8 12 12" strokeWidth="1.5" opacity="0.6" />
+              </svg>
+              <span className="bg-count-tag">{gravityCharges}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -868,6 +1161,28 @@ export default function BallGuysGame({ onBackToMenu }: BallGuysGameProps) {
               >
                 <div className="bg-perk-title">+2 Twin Drops</div>
                 <div className="bg-perk-desc">Deploy matching ball pairs for immediate combo merges.</div>
+              </div>
+
+              <div
+                className="bg-perk-item"
+                onClick={() => {
+                  setShockwaveCharges((c) => c + 1);
+                  setShowAbilityModal(false);
+                }}
+              >
+                <div className="bg-perk-title">+1 Shockwave Blast</div>
+                <div className="bg-perk-desc">Radial explosion pushes all nearby balls outward.</div>
+              </div>
+
+              <div
+                className="bg-perk-item"
+                onClick={() => {
+                  setGravityCharges((c) => c + 1);
+                  setShowAbilityModal(false);
+                }}
+              >
+                <div className="bg-perk-title">+1 Gravity Well</div>
+                <div className="bg-perk-desc">Creates a vortex pulling balls toward the center.</div>
               </div>
             </div>
             <button className="bg-btn-primary" onClick={() => setShowAbilityModal(false)}>

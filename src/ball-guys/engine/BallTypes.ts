@@ -7,6 +7,7 @@ export interface BallTier {
   borderColor: string;
   score: number;
   label?: string;
+  rarity?: "common" | "uncommon" | "rare" | "epic" | "legendary" | "mythic";
 }
 
 export const BALL_TIERS: BallTier[] = [
@@ -18,6 +19,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#e0f2fe",
     borderColor: "#0284c7",
     score: 10,
+    rarity: "common",
   },
   {
     tier: 2,
@@ -27,6 +29,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#ffe4e6",
     borderColor: "#be123c",
     score: 25,
+    rarity: "common",
   },
   {
     tier: 3,
@@ -36,6 +39,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#f3e8ff",
     borderColor: "#7e22ce",
     score: 50,
+    rarity: "uncommon",
   },
   {
     tier: 4,
@@ -45,6 +49,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#ffedd5",
     borderColor: "#c2410c",
     score: 100,
+    rarity: "uncommon",
   },
   {
     tier: 5,
@@ -54,6 +59,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#fef9c3",
     borderColor: "#a16207",
     score: 200,
+    rarity: "rare",
   },
   {
     tier: 6,
@@ -63,6 +69,7 @@ export const BALL_TIERS: BallTier[] = [
     highlightColor: "#ffffff",
     borderColor: "#64748b",
     score: 400,
+    rarity: "rare",
   },
   {
     tier: 7,
@@ -73,6 +80,7 @@ export const BALL_TIERS: BallTier[] = [
     borderColor: "#4338ca",
     score: 800,
     label: "VII",
+    rarity: "epic",
   },
   {
     tier: 8,
@@ -83,6 +91,7 @@ export const BALL_TIERS: BallTier[] = [
     borderColor: "#9f1239",
     score: 1600,
     label: "VIII",
+    rarity: "epic",
   },
   {
     tier: 9,
@@ -93,6 +102,7 @@ export const BALL_TIERS: BallTier[] = [
     borderColor: "#0e7490",
     score: 3200,
     label: "IX",
+    rarity: "legendary",
   },
   {
     tier: 10,
@@ -103,6 +113,7 @@ export const BALL_TIERS: BallTier[] = [
     borderColor: "#047857",
     score: 6400,
     label: "X",
+    rarity: "legendary",
   },
   {
     tier: 11,
@@ -113,6 +124,29 @@ export const BALL_TIERS: BallTier[] = [
     borderColor: "#78350f",
     score: 12800,
     label: "APEX",
+    rarity: "mythic",
+  },
+  {
+    tier: 12,
+    name: "Void",
+    radius: 140,
+    color: "#581c87",
+    highlightColor: "#f3e8ff",
+    borderColor: "#3b0764",
+    score: 25600,
+    label: "VOID",
+    rarity: "mythic",
+  },
+  {
+    tier: 13,
+    name: "Prism",
+    radius: 158,
+    color: "#ec4899",
+    highlightColor: "#fce7f3",
+    borderColor: "#831843",
+    score: 51200,
+    label: "PRISM",
+    rarity: "mythic",
   },
 ];
 
@@ -146,6 +180,22 @@ export interface PhysicalBall {
   blinkTimer: number;
   isBlinking: boolean;
   isHeavy?: boolean;
+  // Trail positions for motion blur effect
+  trailX?: number[];
+  trailY?: number[];
+  // Charge level for special effects
+  charge?: number;
+  // Color shift for prism/void effects
+  hueShift?: number;
+  // Enhanced expressiveness
+  mood?: "neutral" | "happy" | "excited" | "surprised" | "sleepy";
+  moodTimer?: number;
+  // Wobble animation
+  wobblePhase?: number;
+  wobbleAmp?: number;
+  // Squish direction for directional deformation
+  squishDirX?: number;
+  squishDirY?: number;
 }
 
 export interface ParticleEffect {
@@ -158,6 +208,15 @@ export interface ParticleEffect {
   alpha: number;
   life: number;
   maxLife: number;
+  // Particle type for variety
+  type?: "pop" | "sparkle" | "trail" | "merge" | "quake" | "confetti";
+  // Rotation for sparkles
+  rotation?: number;
+  vRot?: number;
+  // Confetti specific
+  confettiShape?: "rect" | "circle";
+  confettiW?: number;
+  confettiH?: number;
 }
 
 export interface FloatingText {
@@ -169,4 +228,15 @@ export interface FloatingText {
   alpha: number;
   scale: number;
   vy: number;
+  // New: Text type for styling
+  type?: "score" | "combo" | "ability" | "tier";
+}
+
+export interface ContainerBounds {
+  topWidth: number;
+  bottomWidth: number;
+  height: number;
+  centerX: number;
+  topY: number;
+  dangerLineY: number;
 }
