@@ -66,33 +66,28 @@ export default function ArcadeHub() {
 
   return (
     <div className="arcade-hub-root">
+      <div className="arcade-hub-ambient" />
       <div className="arcade-hub-grid" />
-      <div className="arcade-hub-vignette" />
 
-      {/* Top Tech Bar */}
+      {/* Top Header */}
       <header className="arcade-hub-topbar">
         <div className="arcade-hub-brand">
           <span className="arcade-hub-logo-main">MINI BATTLE</span>
-          <span className="arcade-hub-logo-sub">ARCADE CABINET V3.0</span>
+          <span className="arcade-hub-logo-sub">ARCADE COLLECTION</span>
         </div>
         <div className="arcade-hub-topbar-meta">
           <div className="arcade-hub-status-pill">
             <span className="arcade-hub-status-dot" />
-            <span>2 GAMES READY</span>
+            <span>2 Games Available</span>
           </div>
-          <span>60 FPS WEBGL</span>
         </div>
       </header>
 
-      {/* Main Selection Area */}
+      {/* Main Showcase */}
       <main className="arcade-hub-main">
         <div className="arcade-hub-title-block">
-          <h1 className="arcade-hub-h1">
-            SELECT <span>GAME MODE</span>
-          </h1>
-          <p className="arcade-hub-tagline">
-            AUTHENTIC ARCADE GAMEPLAY • PICK A GAME TO START
-          </p>
+          <h1 className="arcade-hub-h1">Select Experience</h1>
+          <p className="arcade-hub-tagline">Choose an arcade title to begin playing</p>
         </div>
 
         {/* Dual Cards */}
@@ -108,30 +103,103 @@ export default function ArcadeHub() {
               }
             }}
           >
-            <div className="arcade-card-hero">
-              <div className="hero-racing-bg" />
-              <div className="hero-racing-trackline" />
-              <div className="hero-racing-icon">🏎️</div>
+            <div className="arcade-card-hero hero-racing">
+              <div className="hero-art-container">
+                {/* Custom Aerodynamic Racing GT Car Vector SVG */}
+                <svg viewBox="0 0 280 120" className="hero-svg-car" fill="none">
+                  {/* Speed streak lines */}
+                  <line x1="20" y1="90" x2="80" y2="90" stroke="rgba(56, 189, 248, 0.4)" strokeWidth="2" strokeDasharray="6 4" />
+                  <line x1="10" y1="98" x2="60" y2="98" stroke="rgba(56, 189, 248, 0.3)" strokeWidth="1.5" strokeDasharray="8 6" />
+                  <line x1="30" y1="106" x2="110" y2="106" stroke="rgba(56, 189, 248, 0.5)" strokeWidth="2" strokeDasharray="10 4" />
+
+                  {/* Ground Shadow */}
+                  <ellipse cx="145" cy="104" rx="100" ry="8" fill="rgba(0, 0, 0, 0.45)" />
+
+                  {/* Rear Wing Spoiler */}
+                  <path d="M52 46 L82 46 L76 56 L46 56 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="2" />
+                  <line x1="58" y1="56" x2="60" y2="70" stroke="#7f1d1d" strokeWidth="3" />
+                  <line x1="72" y1="56" x2="74" y2="70" stroke="#7f1d1d" strokeWidth="3" />
+
+                  {/* Car Aerodynamic Body */}
+                  <path
+                    d="M 50 78 
+                       C 60 74, 75 70, 95 68 
+                       C 115 54, 140 44, 175 44 
+                       C 200 44, 215 56, 230 68 
+                       C 245 70, 255 76, 258 84 
+                       C 255 92, 245 96, 232 96 
+                       C 220 96, 208 86, 196 86 
+                       C 184 86, 172 96, 150 96 
+                       C 125 96, 115 86, 102 86 
+                       C 90 86, 80 96, 60 96 
+                       C 48 96, 42 88, 50 78 Z"
+                    fill="url(#racingBodyGrad)"
+                    stroke="#dc2626"
+                    strokeWidth="2"
+                  />
+
+                  {/* Cockpit Canopy Windshield */}
+                  <path
+                    d="M 125 66 
+                       C 138 52, 158 48, 180 50 
+                       C 192 51, 202 58, 208 66 Z"
+                    fill="url(#canopyGrad)"
+                    stroke="rgba(255, 255, 255, 0.6)"
+                    strokeWidth="1.5"
+                  />
+
+                  {/* Driver Helmet */}
+                  <ellipse cx="162" cy="58" rx="6" ry="7" fill="#facc15" />
+                  <path d="M 160 56 Q 166 56 167 59" stroke="#000" strokeWidth="2" />
+
+                  {/* Front Headlight Beam */}
+                  <polygon points="252,78 258,82 250,84" fill="#67e8f9" />
+                  <path d="M 258 80 L 278 76 L 278 88 Z" fill="rgba(103, 232, 249, 0.2)" />
+
+                  {/* Rear Wheels */}
+                  <circle cx="85" cy="94" r="15" fill="#090d16" stroke="#475569" strokeWidth="3" />
+                  <circle cx="85" cy="94" r="7" fill="#94a3b8" />
+                  <circle cx="85" cy="94" r="3" fill="#0f172a" />
+
+                  {/* Front Wheels */}
+                  <circle cx="215" cy="94" r="14" fill="#090d16" stroke="#475569" strokeWidth="3" />
+                  <circle cx="215" cy="94" r="6.5" fill="#94a3b8" />
+                  <circle cx="215" cy="94" r="2.5" fill="#0f172a" />
+
+                  <defs>
+                    <linearGradient id="racingBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#b91c1c" />
+                      <stop offset="40%" stopColor="#ef4444" />
+                      <stop offset="100%" stopColor="#f87171" />
+                    </linearGradient>
+                    <linearGradient id="canopyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="rgba(255, 255, 255, 0.85)" />
+                      <stop offset="40%" stopColor="rgba(56, 189, 248, 0.7)" />
+                      <stop offset="100%" stopColor="rgba(15, 23, 42, 0.9)" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </div>
             </div>
 
             <div className="arcade-card-body">
               <div className="arcade-card-top-row">
-                <span className="arcade-card-category">3D GRAND PRIX ARCADE</span>
-                <span className="arcade-card-players">1 - 4 PLAYERS</span>
+                <span className="arcade-card-category">3D Circuit Racing</span>
+                <span className="arcade-card-players">1 - 4 Players</span>
               </div>
 
-              <h2 className="arcade-card-title">MINI BATTLE RACING</h2>
+              <h2 className="arcade-card-title">Mini Battle Racing</h2>
 
               <p className="arcade-card-desc">
-                High-speed Kenney 3D circuits with real manual 6-speed transmission, natural
-                curb containment, airtime jump mounds, drift recharge nitro boost, and live Wi-Fi mesh multiplayer.
+                Fast-paced 3D arcade racing with 6-speed manual transmission, dynamic drifting,
+                jump mounds, nitro boost, and local Wi-Fi mesh multiplayer.
               </p>
 
               <div className="arcade-card-badges">
                 <span className="arcade-badge">6-Speed Manual</span>
-                <span className="arcade-badge">Nitro 160+ MPH</span>
-                <span className="arcade-badge">Wi-Fi Multiplayer</span>
-                <span className="arcade-badge">5 Kenney Circuits</span>
+                <span className="arcade-badge">Dynamic Drifting</span>
+                <span className="arcade-badge">Nitro Boost</span>
+                <span className="arcade-badge">Multiplayer Mesh</span>
               </div>
 
               <button
@@ -141,8 +209,10 @@ export default function ArcadeHub() {
                   switchGame("racing");
                 }}
               >
-                <span>▶</span>
-                <span>PLAY RACING</span>
+                <span>Play Racing</span>
+                <svg viewBox="0 0 24 24" className="arcade-btn-arrow">
+                  <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </svg>
               </button>
             </div>
           </div>
@@ -158,49 +228,98 @@ export default function ArcadeHub() {
               }
             }}
           >
-            <div className="arcade-card-hero">
-              <div className="hero-ballguys-bg" />
-              <div className="hero-ballguys-basket" />
-              <div className="hero-ballguys-preview-group">
-                <div className="hero-ball-preview ball-red">
-                  <div className="hero-eyes">
-                    <div className="hero-eye" />
-                    <div className="hero-eye" />
-                  </div>
-                </div>
-                <div className="hero-ball-preview ball-orange">
-                  <div className="hero-eyes">
-                    <div className="hero-eye" />
-                    <div className="hero-eye" />
-                  </div>
-                </div>
-                <div className="hero-ball-preview ball-yellow">
-                  <div className="hero-eyes">
-                    <div className="hero-eye" />
-                    <div className="hero-eye" />
-                  </div>
-                </div>
+            <div className="arcade-card-hero hero-ballguys">
+              <div className="hero-art-container">
+                {/* Custom Living Squishy Ball Guy Vector Graphic */}
+                <svg viewBox="0 0 280 120" className="hero-svg-balls" fill="none">
+                  {/* Soft Ground Shadow */}
+                  <ellipse cx="140" cy="105" rx="70" ry="7" fill="rgba(0, 0, 0, 0.45)" />
+
+                  {/* Left Small Pink Ball Guy */}
+                  <g className="hero-ball-squish-left">
+                    <circle cx="82" cy="88" r="22" fill="url(#pinkBallGrad)" stroke="#9f1239" strokeWidth="2.2" />
+                    <ellipse cx="76" cy="78" rx="6" ry="3.5" fill="rgba(255, 255, 255, 0.45)" transform="rotate(-30 76 78)" />
+                    {/* Eyes */}
+                    <circle cx="76" cy="85" r="4.2" fill="#fff" stroke="#000" strokeWidth="1.2" />
+                    <circle cx="86" cy="85" r="4.2" fill="#fff" stroke="#000" strokeWidth="1.2" />
+                    <circle cx="77" cy="85" r="2.2" fill="#000" />
+                    <circle cx="87" cy="85" r="2.2" fill="#000" />
+                    <circle cx="76" cy="84" r="0.8" fill="#fff" />
+                    <circle cx="86" cy="84" r="0.8" fill="#fff" />
+                    {/* Smile */}
+                    <path d="M 78 92 Q 81 95 84 92" stroke="#000" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+                  </g>
+
+                  {/* Main Green Center Ball Guy */}
+                  <g className="hero-ball-squish-center">
+                    <ellipse cx="140" cy="68" rx="38" ry="36" fill="url(#greenBallGrad)" stroke="#047857" strokeWidth="2.8" />
+                    {/* Specular gloss */}
+                    <ellipse cx="128" cy="52" rx="12" ry="6" fill="rgba(255, 255, 255, 0.45)" transform="rotate(-25 128 52)" />
+                    {/* Expressive big eyes */}
+                    <circle cx="128" cy="64" r="8" fill="#fff" stroke="#090d16" strokeWidth="1.8" />
+                    <circle cx="148" cy="64" r="8" fill="#fff" stroke="#090d16" strokeWidth="1.8" />
+                    <circle cx="130" cy="64" r="4.2" fill="#090d16" />
+                    <circle cx="150" cy="64" r="4.2" fill="#090d16" />
+                    <circle cx="128" cy="62" r="1.6" fill="#fff" />
+                    <circle cx="148" cy="62" r="1.6" fill="#fff" />
+                    {/* Happy smile */}
+                    <path d="M 133 76 Q 139 82 145 76" stroke="#090d16" strokeWidth="2" strokeLinecap="round" fill="none" />
+                  </g>
+
+                  {/* Right Orange Ball Guy */}
+                  <g className="hero-ball-squish-right">
+                    <circle cx="198" cy="84" r="26" fill="url(#orangeBallGrad)" stroke="#c2410c" strokeWidth="2.4" />
+                    <ellipse cx="190" cy="72" rx="8" ry="4" fill="rgba(255, 255, 255, 0.45)" transform="rotate(-30 190 72)" />
+                    {/* Eyes */}
+                    <circle cx="190" cy="81" r="5" fill="#fff" stroke="#000" strokeWidth="1.4" />
+                    <circle cx="202" cy="81" r="5" fill="#fff" stroke="#000" strokeWidth="1.4" />
+                    <circle cx="189" cy="81" r="2.6" fill="#000" />
+                    <circle cx="201" cy="81" r="2.6" fill="#000" />
+                    <circle cx="188" cy="80" r="1" fill="#fff" />
+                    <circle cx="200" cy="80" r="1" fill="#fff" />
+                    {/* Smile */}
+                    <path d="M 192 88 Q 196 92 200 88" stroke="#000" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+                  </g>
+
+                  <defs>
+                    <radialGradient id="greenBallGrad" cx="30%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#86efac" />
+                      <stop offset="65%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="#047857" />
+                    </radialGradient>
+                    <radialGradient id="pinkBallGrad" cx="30%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#fbcfe8" />
+                      <stop offset="65%" stopColor="#f43f5e" />
+                      <stop offset="100%" stopColor="#9f1239" />
+                    </radialGradient>
+                    <radialGradient id="orangeBallGrad" cx="30%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#fed7aa" />
+                      <stop offset="65%" stopColor="#f97316" />
+                      <stop offset="100%" stopColor="#c2410c" />
+                    </radialGradient>
+                  </defs>
+                </svg>
               </div>
             </div>
 
             <div className="arcade-card-body">
               <div className="arcade-card-top-row">
-                <span className="arcade-card-category">SQUISHY PHYSICS MERGE</span>
-                <span className="arcade-card-players">ROGUELITE ARCADE</span>
+                <span className="arcade-card-category">Physics Merge Puzzle</span>
+                <span className="arcade-card-players">Single Player</span>
               </div>
 
-              <h2 className="arcade-card-title">BALL GUYS</h2>
+              <h2 className="arcade-card-title">Ball Guys</h2>
 
               <p className="arcade-card-desc">
-                Drop living squishy balls with animated cartoon eyes and jiggle physics into the
-                striped basket. Merge matching tiers to unlock Mythic Dragon and trigger hotbar abilities.
+                Drop living squishy balls with animated cartoon eyes and soft-body jiggle physics
+                into the hazard basket. Merge matching tiers to unlock Mythic Apex and tactical abilities.
               </p>
 
               <div className="arcade-card-badges">
                 <span className="arcade-badge">Jiggle Soft-Body</span>
                 <span className="arcade-badge">Living Cartoon Eyes</span>
                 <span className="arcade-badge">11 Evolution Tiers</span>
-                <span className="arcade-badge">Hotbar Abilities Q/W/E/R</span>
+                <span className="arcade-badge">Tactical Abilities Q/W/E/R</span>
               </div>
 
               <button
@@ -210,8 +329,10 @@ export default function ArcadeHub() {
                   switchGame("ball-guys");
                 }}
               >
-                <span>▶</span>
-                <span>PLAY BALL GUYS</span>
+                <span>Play Ball Guys</span>
+                <svg viewBox="0 0 24 24" className="arcade-btn-arrow">
+                  <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </svg>
               </button>
             </div>
           </div>
@@ -222,9 +343,9 @@ export default function ArcadeHub() {
       <footer className="arcade-hub-bottom">
         <div className="arcade-hub-keys">
           <span><span className="arcade-key-pill">A / D</span> or <span className="arcade-key-pill">← / →</span> Navigate</span>
-          <span><span className="arcade-key-pill">ENTER</span> or <span className="arcade-key-pill">SPACE</span> Select</span>
+          <span><span className="arcade-key-pill">Enter</span> or <span className="arcade-key-pill">Space</span> Select</span>
         </div>
-        <span>AUTOSAVES BEST SCORES IN LOCAL STORAGE</span>
+        <span className="arcade-hub-save-hint">Autosaves high scores locally</span>
       </footer>
     </div>
   );

@@ -1,52 +1,54 @@
 /* ==========================================================================
-   ARCADE GAME HUB — GTA V / CYBER-CHIC THEME
-   Matches the exact aesthetic of Mini Battle 3D Racing (Dark Glass & Gold)
+   ARCADE GAME HUB — MINIMAL & SOFT PREMIUM AESTHETIC
+   Modern frosted glass, soft rounded corners, zero emojis, custom SVG art
    ========================================================================== */
 
 .arcade-hub-root {
   position: relative;
   width: 100vw;
   height: 100dvh;
-  background: #0b0e14;
-  color: #ffffff;
+  background: #090c10;
+  color: #f8fafc;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 20px 20px;
-  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  padding: 24px 24px 20px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
   user-select: none;
 }
 
-/* Background Cyber Grid & Vignette */
+/* Subtle Ambient Lighting */
+.arcade-hub-ambient {
+  position: absolute;
+  inset: 0;
+  background: 
+    radial-gradient(circle at 25% 30%, rgba(56, 189, 248, 0.07) 0%, transparent 60%),
+    radial-gradient(circle at 75% 70%, rgba(245, 158, 11, 0.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+
 .arcade-hub-grid {
   position: absolute;
   inset: 0;
   background-image: 
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
   background-size: 32px 32px;
   pointer-events: none;
 }
 
-.arcade-hub-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 30%, transparent 35%, rgba(6, 8, 12, 0.94) 90%);
-  pointer-events: none;
-}
-
-/* Top Tech Header Bar */
+/* Header Bar */
 .arcade-hub-topbar {
   width: 100%;
-  max-width: 1100px;
+  max-width: 980px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   z-index: 10;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 16px;
 }
 
 .arcade-hub-brand {
@@ -56,41 +58,37 @@
 }
 
 .arcade-hub-logo-main {
-  font-family: 'Bebas Neue', Impact, -apple-system, sans-serif;
-  font-size: 32px;
-  letter-spacing: 2px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
   color: #ffffff;
-  text-shadow: 0 0 15px rgba(255, 255, 255, 0.25);
 }
 
 .arcade-hub-logo-sub {
-  font-family: 'Chakra Petch', monospace;
   font-size: 11px;
-  font-weight: 700;
-  color: #facc15;
+  font-weight: 600;
+  color: #94a3b8;
   letter-spacing: 1.5px;
+  text-transform: uppercase;
 }
 
 .arcade-hub-topbar-meta {
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-family: 'Chakra Petch', monospace;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  gap: 12px;
 }
 
 .arcade-hub-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(34, 197, 94, 0.12);
-  border: 1px solid rgba(34, 197, 94, 0.35);
+  gap: 7px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.25);
   color: #4ade80;
-  padding: 3px 9px;
-  border-radius: 4px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .arcade-hub-status-dot {
@@ -99,22 +97,22 @@
   border-radius: 50%;
   background: #22c55e;
   box-shadow: 0 0 8px #22c55e;
-  animation: hubDotPulse 1.8s infinite;
+  animation: hubDotPulse 2s infinite ease-in-out;
 }
 
 @keyframes hubDotPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.8); }
+  50% { opacity: 0.4; transform: scale(0.85); }
 }
 
 /* Central Showcase Container */
 .arcade-hub-main {
   width: 100%;
-  max-width: 1100px;
+  max-width: 980px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   z-index: 10;
   margin: auto 0;
 }
@@ -124,226 +122,153 @@
 }
 
 .arcade-hub-h1 {
-  font-family: 'Bebas Neue', Impact, -apple-system, sans-serif;
-  font-size: 46px;
-  letter-spacing: 3px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
   margin: 0;
   color: #ffffff;
-  text-transform: uppercase;
-}
-
-.arcade-hub-h1 span {
-  color: #facc15;
 }
 
 .arcade-hub-tagline {
-  font-family: 'Chakra Petch', monospace;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
-  letter-spacing: 1.5px;
-  margin-top: 4px;
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 6px;
 }
 
 /* Dual Showcase Cards */
 .arcade-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(320px, 460px));
-  gap: 28px;
+  grid-template-columns: repeat(2, minmax(320px, 450px));
+  gap: 24px;
   width: 100%;
   justify-content: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 740px) {
   .arcade-cards-grid {
     grid-template-columns: 1fr;
-    max-width: 440px;
+    max-width: 420px;
   }
 }
 
-/* Premium GTA-Style Card */
+/* Soft Frosted Card */
 .arcade-card {
-  background: rgba(14, 18, 25, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
   padding: 20px;
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(24px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.arcade-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.2);
-  transition: background 0.2s;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .arcade-card:hover,
 .arcade-card.active-selected {
-  transform: translateY(-6px);
-  border-color: #facc15;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(250, 204, 21, 0.25);
-}
-
-.arcade-card:hover::before,
-.arcade-card.active-selected::before {
-  background: #facc15;
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
 .arcade-card.card-racing:hover,
 .arcade-card.card-racing.active-selected {
-  border-color: #00e5ff;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(0, 229, 255, 0.25);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(56, 189, 248, 0.12);
 }
 
-.arcade-card.card-racing:hover::before,
-.arcade-card.card-racing.active-selected::before {
-  background: #00e5ff;
+.arcade-card.card-ballguys:hover,
+.arcade-card.card-ballguys.active-selected {
+  border-color: rgba(250, 204, 21, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(250, 204, 21, 0.12);
 }
 
-/* Card Visual Header Banner */
+/* Hero Art Frame */
 .arcade-card-hero {
   height: 140px;
-  border-radius: 6px;
-  background: #0a0d14;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* Hero Graphic for Racing */
-.hero-racing-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(2, 132, 199, 0.3) 0%, rgba(15, 23, 42, 0.8) 100%);
+.hero-racing {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.15) 0%, rgba(15, 23, 42, 0.6) 100%);
 }
 
-.hero-racing-trackline {
-  position: absolute;
-  inset: 0;
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.04) 0px,
-    rgba(255, 255, 255, 0.04) 8px,
-    transparent 8px,
-    transparent 16px
-  );
+.hero-ballguys {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.6) 100%);
 }
 
-.hero-racing-icon {
-  font-size: 58px;
-  z-index: 2;
-  filter: drop-shadow(0 4px 14px rgba(0, 229, 255, 0.4));
-  transition: transform 0.25s ease;
-}
-
-.arcade-card:hover .hero-racing-icon {
-  transform: scale(1.12) translateX(4px);
-}
-
-/* Hero Graphic for Ball Guys */
-.hero-ballguys-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(234, 179, 8, 0.25) 0%, rgba(15, 23, 42, 0.8) 100%);
-}
-
-.hero-ballguys-basket {
-  position: absolute;
-  bottom: 0;
-  width: 140px;
-  height: 60px;
-  border: 4px solid #ffffff;
-  border-bottom: none;
-  border-radius: 4px 4px 0 0;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.hero-ballguys-preview-group {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  z-index: 2;
-}
-
-.hero-ball-preview {
-  border-radius: 50%;
-  border: 2px solid #000000;
+.hero-art-container {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
-  animation: heroBallJiggle 2s infinite ease-in-out;
-}
-
-.hero-ball-preview.ball-red {
-  width: 48px;
-  height: 48px;
-  background: radial-gradient(circle at 35% 35%, #fca5a5, #ef4444);
-  animation-delay: 0s;
-}
-
-.hero-ball-preview.ball-orange {
-  width: 58px;
-  height: 58px;
-  background: radial-gradient(circle at 35% 35%, #fed7aa, #f97316);
-  animation-delay: 0.3s;
-}
-
-.hero-ball-preview.ball-yellow {
-  width: 66px;
-  height: 66px;
-  background: radial-gradient(circle at 35% 35%, #fef08a, #eab308);
-  animation-delay: 0.6s;
-}
-
-@keyframes heroBallJiggle {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.08, 0.92); }
-}
-
-.hero-eyes {
-  display: flex;
-  gap: 3px;
-}
-
-.hero-eye {
-  width: 7px;
-  height: 10px;
-  background: #ffffff;
-  border-radius: 50%;
-  border: 1px solid #000000;
   position: relative;
 }
 
-.hero-eye::after {
-  content: '';
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background: #000000;
-  border-radius: 50%;
-  top: 3px;
-  left: 1px;
+.hero-svg-car {
+  width: 220px;
+  height: 100px;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.4));
+  transition: transform 0.25s ease;
 }
 
-/* Card Content Details */
+.arcade-card:hover .hero-svg-car {
+  transform: translateX(4px) scale(1.03);
+}
+
+.hero-svg-balls {
+  width: 220px;
+  height: 100px;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.4));
+}
+
+.hero-ball-squish-center {
+  transform-origin: 140px 104px;
+  animation: heroSquishCenter 2.4s infinite ease-in-out;
+}
+
+.hero-ball-squish-left {
+  transform-origin: 82px 105px;
+  animation: heroSquishLeft 2.4s infinite ease-in-out;
+}
+
+.hero-ball-squish-right {
+  transform-origin: 198px 105px;
+  animation: heroSquishRight 2.4s infinite ease-in-out;
+}
+
+@keyframes heroSquishCenter {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.06, 0.94); }
+}
+
+@keyframes heroSquishLeft {
+  0%, 100% { transform: scale(1, 1); }
+  45% { transform: scale(1.08, 0.92); }
+}
+
+@keyframes heroSquishRight {
+  0%, 100% { transform: scale(1, 1); }
+  55% { transform: scale(1.07, 0.93); }
+}
+
+/* Card Body */
 .arcade-card-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .arcade-card-top-row {
@@ -353,100 +278,119 @@
 }
 
 .arcade-card-category {
-  font-family: 'Chakra Petch', monospace;
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  color: #facc15;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #38bdf8;
+  text-transform: uppercase;
 }
 
-.arcade-card.card-racing .arcade-card-category {
-  color: #00e5ff;
+.arcade-card.card-ballguys .arcade-card-category {
+  color: #fbbf24;
 }
 
 .arcade-card-players {
-  font-family: 'Chakra Petch', monospace;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
-  font-weight: 700;
+  font-weight: 500;
+  color: #94a3b8;
 }
 
 .arcade-card-title {
-  font-family: 'Bebas Neue', Impact, -apple-system, sans-serif;
-  font-size: 28px;
-  letter-spacing: 1px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
   color: #ffffff;
   margin: 0;
 }
 
 .arcade-card-desc {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.55;
+  font-size: 13px;
+  color: #94a3b8;
+  line-height: 1.5;
   margin: 0;
 }
 
-/* Tech Badges */
+/* Soft Badges */
 .arcade-card-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .arcade-badge {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 3px 8px;
-  border-radius: 3px;
-  font-family: 'Chakra Petch', monospace;
-  font-size: 10px;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
   color: #cbd5e1;
-  letter-spacing: 0.5px;
 }
 
 /* Launch Action Button */
 .arcade-btn-launch {
   margin-top: 8px;
-  background: #facc15;
-  color: #000000;
+  background: #ffffff;
+  color: #090c10;
   border: none;
-  border-radius: 4px;
-  padding: 12px;
-  font-family: 'Bebas Neue', Impact, -apple-system, sans-serif;
-  font-size: 20px;
-  letter-spacing: 1.5px;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
-.arcade-card.card-racing .arcade-btn-launch {
-  background: #00e5ff;
+.arcade-btn-arrow {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.16s ease;
 }
 
 .arcade-btn-launch:hover {
-  filter: brightness(1.15);
-  transform: translateY(-2px);
+  background: #f1f5f9;
+  transform: translateY(-1px);
+}
+
+.arcade-btn-launch:hover .arcade-btn-arrow {
+  transform: translateX(3px);
+}
+
+.arcade-card.card-racing .arcade-btn-launch {
+  background: #38bdf8;
+  color: #090c10;
+}
+
+.arcade-card.card-racing .arcade-btn-launch:hover {
+  background: #7dd3fc;
+}
+
+.arcade-card.card-ballguys .arcade-btn-launch {
+  background: #facc15;
+  color: #090c10;
+}
+
+.arcade-card.card-ballguys .arcade-btn-launch:hover {
+  background: #fde047;
 }
 
 /* Bottom Hint Footer */
 .arcade-hub-bottom {
   width: 100%;
-  max-width: 1100px;
+  max-width: 980px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   z-index: 10;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 12px;
-  font-family: 'Chakra Petch', monospace;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.45);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 14px;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .arcade-hub-keys {
@@ -455,10 +399,15 @@
 }
 
 .arcade-key-pill {
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 2px 6px;
-  border-radius: 3px;
-  color: #ffffff;
-  font-weight: 800;
+  border-radius: 5px;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.arcade-hub-save-hint {
+  font-size: 11px;
+  color: #64748b;
 }

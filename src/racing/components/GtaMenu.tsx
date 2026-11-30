@@ -406,7 +406,7 @@ export default function GtaMenu({
       },
       {
         id: "mp-split",
-        label: "👥 TEST MULTIPLAYER (OPEN 2ND PLAYER TAB)",
+        label: "TEST MULTIPLAYER (OPEN 2ND PLAYER TAB)",
         badge: "TEST",
         action: () => {
           GtaAudio.playSelect();
@@ -591,7 +591,6 @@ export default function GtaMenu({
               title="Return to Arcade Game Hub"
               style={{ position: "static", marginLeft: "10px" }}
             >
-              <span>🕹️</span>
               <span>ARCADE MENU</span>
             </button>
           )}
@@ -760,7 +759,7 @@ export default function GtaMenu({
                 </div>
                 <div className="gta-key-card">
                   <kbd>SHIFT / SPACE / N</kbd>
-                  <span>⚡ NITRO BOOST</span>
+                  <span>NITRO BOOST</span>
                 </div>
                 <div className="gta-key-card">
                   <kbd>C</kbd>
@@ -881,7 +880,7 @@ export default function GtaMenu({
                           onHostRoom(initialRoomCode);
                         }}
                       >
-                        ⚡ HOST ROOM [{initialRoomCode}]
+                        HOST ROOM [{initialRoomCode}]
                       </button>
                     </div>
                   </div>
@@ -932,7 +931,7 @@ export default function GtaMenu({
                           onHostRoom(meshState.failedRoomCode || roomInput);
                         }}
                       >
-                        ⚡ HOST ROOM [{meshState.failedRoomCode}]
+                        HOST ROOM [{meshState.failedRoomCode}]
                       </button>
                     )}
                     <button

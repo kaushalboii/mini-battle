@@ -75,7 +75,7 @@ export class TouchJoystick extends Container {
     this._btnRight = this._makePedalButton('▶', 'right', 62, 56);
     this._btnBrake = this._makePedalButton('BRAKE', 'brake', 64, 52);
     this._btnGas = this._makePedalButton('GAS', 'gas', 72, 82);
-    this._btnBoost = this._makePedalButton('⚡ NITRO', 'boost', 76, 52);
+    this._btnBoost = this._makePedalButton('NITRO', 'boost', 76, 52);
 
     this._pedalsContainer.addChild(
       this._btnLeft,

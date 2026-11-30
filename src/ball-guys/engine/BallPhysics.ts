@@ -15,25 +15,25 @@ export class BallPhysicsWorld {
   particles: ParticleEffect[] = [];
   floatingTexts: FloatingText[] = [];
 
-  // Authentic compact tapered basket bounds matching the reference game
+  // Harmonious, properly proportioned basket container
   bounds: ContainerBounds = {
-    topWidth: 290,
-    bottomWidth: 230,
-    height: 440,
-    centerX: 200,
-    topY: 110,
+    topWidth: 380,
+    bottomWidth: 300,
+    height: 520,
+    centerX: 400,
+    topY: 100,
     dangerLineY: 185,
   };
 
-  // Snappy arcade gravity (no slow floatiness)
-  gravity = 2250;
+  // Snappy, natural arcade gravity
+  gravity = 2100;
   private nextId = 1;
   private textSeq = 1;
 
   onMerge?: (tier: number, x: number, y: number, comboCount: number) => void;
   onGameOver?: () => void;
 
-  dangerTimer = 0; // Counts seconds with balls above danger line
+  dangerTimer = 0; // Seconds with balls above danger line
   private comboCount = 0;
   private lastMergeTime = 0;
 
@@ -48,25 +48,24 @@ export class BallPhysicsWorld {
     this.lastMergeTime = 0;
   }
 
-  resize(centerX: number, topY: number, topWidth = 290, bottomWidth = 230, height = 440) {
+  resize(centerX: number, topY: number, topWidth = 380, bottomWidth = 300, height = 520) {
     this.bounds.centerX = centerX;
     this.bounds.topY = topY;
     this.bounds.topWidth = topWidth;
     this.bounds.bottomWidth = bottomWidth;
     this.bounds.height = height;
-    this.bounds.dangerLineY = topY + 75;
+    this.bounds.dangerLineY = topY + 80;
   }
 
   /**
-   * Weighted early tier generator for fair challenge.
-   * Player must merge up to reach higher tiers!
+   * Weighted early tier drop distribution
    */
   static getWeightedSpawnTier(): number {
     const r = Math.random();
-    if (r < 0.52) return 1;      // Cyan (52%)
-    if (r < 0.85) return 2;      // Pink (33%)
-    if (r < 0.97) return 3;      // Red (12%)
-    return 4;                    // Orange (3%)
+    if (r < 0.50) return 1;      // Cyan (50%)
+    if (r < 0.82) return 2;      // Pink (32%)
+    if (r < 0.96) return 3;      // Purple (14%)
+    return 4;                    // Orange (4%)
   }
 
   spawnBall(tier: number, x: number, y: number, isHeavy = false): PhysicalBall {
@@ -77,16 +76,16 @@ export class BallPhysicsWorld {
       x,
       y,
       vx: 0,
-      vy: 110, // snappy initial downward drop velocity
+      vy: 120, // initial downward release
       radius: isHeavy ? 36 : cfg.radius,
-      mass: isHeavy ? 20 : Math.PI * cfg.radius * cfg.radius * 0.002,
-      elasticity: isHeavy ? 0.12 : 0.26,
+      mass: isHeavy ? 22 : Math.PI * cfg.radius * cfg.radius * 0.002,
+      elasticity: isHeavy ? 0.12 : 0.28,
       rotation: 0,
       vRot: (Math.random() - 0.5) * 1.5,
-      // Jiggle Soft-Body Parameters
-      jiggleAmp: 0.38, // juicy pop on spawn
+      // Jiggle soft-body initial parameters
+      jiggleAmp: 0.35,
       jigglePhase: 0,
-      jiggleFreq: Math.max(14, 28 - tier * 1.2), // smaller balls jiggle faster
+      jiggleFreq: Math.max(13, 26 - tier * 1.1),
       jiggleAngle: 0,
       squashX: 1,
       squashY: 1,
@@ -98,7 +97,7 @@ export class BallPhysicsWorld {
       eyeLookY: 0,
       eyeLagX: 0,
       eyeLagY: 0,
-      blinkTimer: Math.random() * 3 + 2,
+      blinkTimer: Math.random() * 3 + 2.5,
       isBlinking: false,
       isHeavy,
     };
@@ -116,7 +115,7 @@ export class BallPhysicsWorld {
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 50,
         color,
-        size: 3.5 + Math.random() * 4.5,
+        size: 3.5 + Math.random() * 4,
         alpha: 1,
         life: 0,
         maxLife: 0.45 + Math.random() * 0.35,
@@ -133,7 +132,7 @@ export class BallPhysicsWorld {
       color,
       alpha: 1,
       scale: 1,
-      vy: -65,
+      vy: -60,
     });
   }
 
@@ -152,7 +151,7 @@ export class BallPhysicsWorld {
   }
 
   update(dt: number, cursorX: number, cursorY: number) {
-    // 4 substeps for rock-solid stability and crisp collisions
+    // 4 substeps for numerical stability and zero tunneling
     const substeps = 4;
     const subDt = dt / substeps;
 
@@ -174,7 +173,7 @@ export class BallPhysicsWorld {
       b.vy += this.gravity * dt;
 
       // Air resistance
-      b.vx *= 0.997;
+      b.vx *= 0.998;
       b.vy *= 0.999;
       b.vRot *= 0.992;
 
@@ -183,7 +182,7 @@ export class BallPhysicsWorld {
       b.y += b.vy * dt;
       b.rotation += b.vRot * dt;
 
-      // Natural rolling rotation linked to linear speed
+      // Rolling rotation proportional to horizontal movement
       b.rotation += (b.vx / Math.max(12, b.radius)) * dt;
 
       // Spawn pop-in scale
@@ -254,22 +253,22 @@ export class BallPhysicsWorld {
             b.vx += ix * invMassB;
             b.vy += iy * invMassB;
 
-            // Trigger authentic Jiggle Soft-Body deformation on impact!
+            // Trigger soft-body jiggle deformation on firm impacts
             const impactMagnitude = Math.abs(velAlongNormal);
-            if (impactMagnitude > 55) {
+            if (impactMagnitude > 50) {
               BallAudio.playBounce(Math.min(1, impactMagnitude / 450));
-              const jiggleBoost = Math.min(0.48, (impactMagnitude / 550) * 0.4);
+              const jiggleBoost = Math.min(0.44, (impactMagnitude / 550) * 0.38);
               const angle = Math.atan2(ny, nx);
 
-              a.jiggleAmp = Math.min(0.55, a.jiggleAmp + jiggleBoost);
+              a.jiggleAmp = Math.min(0.5, a.jiggleAmp + jiggleBoost);
               a.jiggleAngle = angle;
               a.jigglePhase = 0;
 
-              b.jiggleAmp = Math.min(0.55, b.jiggleAmp + jiggleBoost);
+              b.jiggleAmp = Math.min(0.5, b.jiggleAmp + jiggleBoost);
               b.jiggleAngle = angle + Math.PI;
               b.jigglePhase = 0;
 
-              // Angular spin from glancing blows
+              // Glancing spin torque
               const tangentX = -ny;
               const tangentY = nx;
               const tangentVel = rvx * tangentX + rvy * tangentY;
@@ -305,10 +304,10 @@ export class BallPhysicsWorld {
     // Remove merged balls
     this.balls = this.balls.filter((ball) => ball.id !== a.id && ball.id !== b.id);
 
-    // Spawn upgraded ball with a big juicy jiggle bounce
+    // Spawn upgraded ball with a juicy jiggle bounce
     const newBall = this.spawnBall(newTier, mx, my);
-    newBall.vy = -110;
-    newBall.jiggleAmp = 0.55;
+    newBall.vy = -100;
+    newBall.jiggleAmp = 0.5;
     newBall.jigglePhase = 0;
 
     // Visual & audio juice
@@ -316,7 +315,7 @@ export class BallPhysicsWorld {
     this.spawnParticles(mx, my, cfg.color, 20 + newTier * 2);
     BallAudio.playMergePop(newTier, combo);
 
-    const comboBonus = combo > 1 ? ` (${combo}x Combo!)` : "";
+    const comboBonus = combo > 1 ? ` (${combo}x Combo)` : "";
     this.spawnFloatingText(`+${cfg.score * combo}${comboBonus}`, mx, my - 18, cfg.color);
 
     this.onMerge?.(newTier, mx, my, combo);
@@ -341,13 +340,13 @@ export class BallPhysicsWorld {
         if (b.vy > 0) {
           if (b.vy > 65) {
             BallAudio.playBounce(Math.min(1, b.vy / 450));
-            const jiggleBoost = Math.min(0.48, (b.vy / 500) * 0.38);
-            b.jiggleAmp = Math.min(0.52, b.jiggleAmp + jiggleBoost);
+            const jiggleBoost = Math.min(0.44, (b.vy / 500) * 0.36);
+            b.jiggleAmp = Math.min(0.48, b.jiggleAmp + jiggleBoost);
             b.jiggleAngle = Math.PI * 0.5;
             b.jigglePhase = 0;
           }
           b.vy = -b.vy * b.elasticity;
-          b.vx *= 0.86; // ground friction
+          b.vx *= 0.88; // ground friction
         }
       }
 
@@ -358,7 +357,7 @@ export class BallPhysicsWorld {
         b.x = curLeftX + r;
         if (b.vx < 0) {
           if (Math.abs(b.vx) > 65) {
-            b.jiggleAmp = Math.min(0.48, b.jiggleAmp + 0.28);
+            b.jiggleAmp = Math.min(0.44, b.jiggleAmp + 0.25);
             b.jiggleAngle = 0;
             b.jigglePhase = 0;
           }
@@ -373,7 +372,7 @@ export class BallPhysicsWorld {
         b.x = curRightX - r;
         if (b.vx > 0) {
           if (Math.abs(b.vx) > 65) {
-            b.jiggleAmp = Math.min(0.48, b.jiggleAmp + 0.28);
+            b.jiggleAmp = Math.min(0.44, b.jiggleAmp + 0.25);
             b.jiggleAngle = Math.PI;
             b.jigglePhase = 0;
           }
@@ -385,9 +384,9 @@ export class BallPhysicsWorld {
 
   private updateJuiceAndExpressions(dt: number, cursorX: number, cursorY: number) {
     for (const b of this.balls) {
-      // 1. Underdamped Jiggle Soft-Body Oscillations
+      // 1. Damped Jiggle Soft-Body Oscillations
       b.jigglePhase += b.jiggleFreq * dt;
-      b.jiggleAmp *= Math.exp(-6.2 * dt);
+      b.jiggleAmp *= Math.exp(-6.0 * dt);
       if (b.jiggleAmp < 0.005) b.jiggleAmp = 0;
 
       // 2. Dynamic Cartoon Eye Tracking with natural inertia
@@ -400,7 +399,7 @@ export class BallPhysicsWorld {
       b.eyeLookX += (targetLookX - b.eyeLookX) * Math.min(1, dt * 10);
       b.eyeLookY += (targetLookY - b.eyeLookY) * Math.min(1, dt * 10);
 
-      // Eye lag for hilarious jiggle inertia
+      // Eye lag for natural spring follow
       b.eyeLagX += (b.eyeLookX - b.eyeLagX) * Math.min(1, dt * 7.5);
       b.eyeLagY += (b.eyeLookY - b.eyeLagY) * Math.min(1, dt * 7.5);
 
@@ -409,7 +408,7 @@ export class BallPhysicsWorld {
       if (b.blinkTimer <= 0) {
         if (!b.isBlinking) {
           b.isBlinking = true;
-          b.blinkTimer = 0.14; // quick cute blink
+          b.blinkTimer = 0.14; // blink duration
         } else {
           b.isBlinking = false;
           b.blinkTimer = Math.random() * 3.5 + 2.0;
@@ -425,18 +424,18 @@ export class BallPhysicsWorld {
         this.particles.splice(i, 1);
         continue;
       }
-      p.vy += 450 * dt;
+      p.vy += 420 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.alpha = 1 - p.life / p.maxLife;
     }
 
-    // 4. Update Floating Combo Texts
+    // 4. Update Floating Texts
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
       ft.y += ft.vy * dt;
       ft.alpha -= dt * 1.15;
-      ft.scale = Math.min(1.3, ft.scale + dt * 0.7);
+      ft.scale = Math.min(1.25, ft.scale + dt * 0.6);
       if (ft.alpha <= 0) {
         this.floatingTexts.splice(i, 1);
       }

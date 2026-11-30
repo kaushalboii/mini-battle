@@ -286,7 +286,7 @@ export default function RacingGame({ onBackToMenu }: RacingGameProps = {}) {
         if (driftBannerRef.current) {
           if (snap.currentDriftPoints > 15) {
             driftBannerRef.current.style.display = "block";
-            driftBannerRef.current.textContent = `🔥 DRIFT +${snap.currentDriftPoints} PTS`;
+            driftBannerRef.current.textContent = `DRIFT +${snap.currentDriftPoints} PTS`;
           } else {
             driftBannerRef.current.style.display = "none";
           }
@@ -296,7 +296,7 @@ export default function RacingGame({ onBackToMenu }: RacingGameProps = {}) {
         if (airtimeBannerRef.current) {
           if (snap.airTime > 0.12) {
             airtimeBannerRef.current.style.display = "block";
-            airtimeBannerRef.current.textContent = `⚡ AIRTIME ${snap.airTime.toFixed(1)}s`;
+            airtimeBannerRef.current.textContent = `AIRTIME ${snap.airTime.toFixed(1)}s`;
           } else {
             airtimeBannerRef.current.style.display = "none";
           }
@@ -564,7 +564,7 @@ export default function RacingGame({ onBackToMenu }: RacingGameProps = {}) {
                   title="Return to Arcade Hub Menu"
                   style={{ background: "#f59e0b", color: "#000", fontWeight: 900 }}
                 >
-                  <span className="gta-btn-label">🕹️ ARCADE MENU</span>
+                  <span className="gta-btn-label">ARCADE MENU</span>
                 </button>
               )}
 
@@ -672,7 +672,7 @@ export default function RacingGame({ onBackToMenu }: RacingGameProps = {}) {
             </div>
             <div ref={nitroCardRef} className="gta-nitro-bar-card">
               <div className="gta-nitro-label-row">
-                <span className="gta-nitro-title">⚡ NITRO</span>
+                <span className="gta-nitro-title">NITRO BOOST</span>
                 <span className="gta-nitro-key">HOLD SHIFT</span>
               </div>
               <div className="gta-nitro-track">
