@@ -210,11 +210,11 @@ export class CityHub3D {
   private clouds: Array<{ mesh: Container3D; speed: number }> = [];
 
   private orbitYaw = -0.52;
-  private orbitPitch = 0.56;
-  private orbitDist = 52.0;
+  private orbitPitch = 0.58;
+  private orbitDist = 60.0;
   private targetYaw = -0.52;
-  private targetPitch = 0.56;
-  private targetDist = 52.0;
+  private targetPitch = 0.58;
+  private targetDist = 60.0;
   private lookTarget = new Vector3(-3.0, 1.5, 0.0);
   private targetLook = new Vector3(-3.0, 1.5, 0.0);
   private camPos = new Vector3();
@@ -1658,15 +1658,15 @@ export class CityHub3D {
 
   zoomBy(delta: number): void {
     this.focusZoomId = null;
-    this.targetDist = Math.max(14, Math.min(78, this.targetDist + delta * 0.03));
+    this.targetDist = Math.max(14, Math.min(95, this.targetDist + delta * 0.03));
   }
 
   focusOnLandmark(id: CityLandmarkId | null): void {
     this.focusZoomId = id;
     if (!id) {
       this.targetLook.set(-3.0, 1.5, 0.0);
-      this.targetDist = 52.0;
-      this.targetPitch = 0.56;
+      this.targetDist = 60.0;
+      this.targetPitch = 0.58;
       return;
     }
     const lm = this.landmarks.find((l) => l.id === id);
