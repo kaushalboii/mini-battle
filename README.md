@@ -4,7 +4,7 @@
 
 [![Play Live](https://img.shields.io/badge/Play-Live-brightgreen?style=for-the-badge&logo=github)](https://kaushalboii.github.io/mini-battle/)
 [![School Days](https://img.shields.io/badge/School%20Days-Pen%20Games%203D-f59e0b?style=for-the-badge)](https://kaushalboii.github.io/mini-battle/?game=school-days)
-[![Last Light](https://img.shields.io/badge/Last%20Light-Lighthouse%203D-fde047?style=for-the-badge)](https://kaushalboii.github.io/mini-battle/?game=last-light)
+[![Harbor Beacon](https://img.shields.io/badge/Harbor%20Beacon-Lighthouse%203D-fde047?style=for-the-badge)](https://kaushalboii.github.io/mini-battle/?game=last-light)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 ---
@@ -21,7 +21,7 @@
 | 🏫 **NW School Campus** | **School Days – The Pen Games 3D** | [https://kaushalboii.github.io/mini-battle/?game=school-days](https://kaushalboii.github.io/mini-battle/?game=school-days) |
 | 🏁 **SE Grand Prix Circuit** | **Mini Battle Racing 3D** | [https://kaushalboii.github.io/mini-battle/?game=racing](https://kaushalboii.github.io/mini-battle/?game=racing) |
 | 🟢 **SW Toy Dome** | **Ball Guys** | [https://kaushalboii.github.io/mini-battle/?game=ball-guys](https://kaushalboii.github.io/mini-battle/?game=ball-guys) |
-| 🗼 **West Harbor Island** | **Last Light 3D** | [https://kaushalboii.github.io/mini-battle/?game=last-light](https://kaushalboii.github.io/mini-battle/?game=last-light) |
+| 🗼 **West Harbor Island** | **Harbor Beacon 3D** | [https://kaushalboii.github.io/mini-battle/?game=last-light](https://kaushalboii.github.io/mini-battle/?game=last-light) |
 | 🐦 **East Pipe Park** | **Clumsy Bird** | [https://kaushalboii.github.io/mini-battle/?game=clumsy-bird](https://kaushalboii.github.io/mini-battle/?game=clumsy-bird) |
 | 🏀 **West Schoolyard Court** | **City Hoops 3D** | [https://kaushalboii.github.io/mini-battle/?game=hoops](https://kaushalboii.github.io/mini-battle/?game=hoops) |
 | 🐍 **East Neon Plaza** | **Neon Serpent Arena** | [https://kaushalboii.github.io/mini-battle/?game=neon-snake](https://kaushalboii.github.io/mini-battle/?game=neon-snake) |
@@ -54,13 +54,13 @@ Click the weathered red-brick **School Campus** (featuring an open cutaway roof 
 
 ---
 
-## 🗺️ 2. Racing, Ball Guys & Last Light 3D
+## 🗺️ 2. Racing, Ball Guys & Harbor Beacon 3D
 
 ![Other Playable Districts](docs/images/arcade-districts.svg)
 
 * **🏁 Mini Battle Racing 3D:** Built with Kenney Starter Kit Racing `.glb` assets, featuring 5 circuits, 6-speed manual transmission, dynamic drift marks, nitro boost, jump bumps, and local PeerJS mesh multiplayer.
 * **🟢 Ball Guys:** Soft-body jiggle physics merge puzzle with living cartoon-eyed spheres, 11 evolution tiers, and tactical Q/W/E/R abilities.
-* **🗼 Last Light 3D:** Defend a storm-swept 3D lighthouse island across 3 escalating nights using real `.glb` sea beasts (`shadow_eel`, `gloom_eel`, `skitter`, `ember_moth`, `mossback`, `gloom_ray`, `abyssal_maw`, `lantern_angler`, `kraken_tentacle`, `kraken_head`). Aim the golden beam cone, hold Click to burn monsters, manage lamp oil, salvage upgrade barrels, and press **Space** to toggle **Underwater Cutaway View**.
+* **🗼 Harbor Beacon 3D:** Defend Mini Battle Harbor's storm-swept lighthouse across 3 escalating watches against deep-sea raiders & the Harbor Kraken. Aim the beacon cone, hold Click to banish raiders, manage beacon fuel, salvage upgrade crates, and press **Space** to toggle **Underwater Cutaway View**.
 
 ---
 
@@ -114,7 +114,7 @@ src/
 │   ├── styles/
 │   │   └── school-days.css
 │   └── types.ts
-├── last-light/                         # Last Light 3D Lighthouse Defense
+├── last-light/                         # Harbor Beacon 3D (Godot Web wrapper)
 │   ├── components/
 │   │   └── LastLightGame.tsx
 │   ├── engine/

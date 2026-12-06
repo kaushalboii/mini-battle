@@ -300,7 +300,7 @@ export function createCityTextures(): CityTextureSet {
   const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL', 'PEN GAMES 3D');
   const signTrack = makeSign('#0f172a', '#38bdf8', 'CIRCUIT', 'RACING 3D');
   const signBalls = makeSign('#064e3b', '#4ade80', 'ARENA', 'BALL GUYS');
-  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LIGHTHOUSE', 'LAST LIGHT');
+  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LIGHTHOUSE', 'HARBOR BEACON');
   const signClumsy = makeSign('#0369a1', '#4ade80', 'PIPE PARK', 'CLUMSY BIRD');
   const signHoops = makeSign('#7c2d12', '#fb923c', 'COURT 3D', 'CITY HOOPS');
   const signSnake = makeSign('#090d1e', '#22d3ee', 'NEON ARENA', 'SERPENT');
