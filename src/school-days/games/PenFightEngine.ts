@@ -602,7 +602,7 @@ export class PenFightEngine {
             const j = -(1 + obs.restitution) * vn;
             pen.vx += j * nx;
             pen.vz += j * nz;
-            const torque = rx * nz - rz * nx;
+            const torque = rz * nx - rx * nz;
             pen.omegaY += j * torque * 28;
             SchoolAudio.playPenClack(Math.min(1, Math.abs(vn) * 0.6));
           }

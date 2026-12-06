@@ -191,7 +191,7 @@ export class ClassroomScene {
         };
       } else {
         this.targetPose = {
-          pos: [3.07, 1.86, -4.18],
+          pos: [3.07, 1.98, -4.24],
           look: [3.07, DESK_BOUNDS.topY, -3.76],
           fov: 42,
         };
@@ -214,8 +214,8 @@ export class ClassroomScene {
       };
     } else {
       this.targetPose = {
-        pos: [1.86, 1.66, -3.78],
-        look: [3.34, DESK_BOUNDS.topY + 0.02, -3.78],
+        pos: [1.56, 1.78, -3.78],
+        look: [3.32, DESK_BOUNDS.topY + 0.02, -3.78],
         fov: 46,
       };
     }

@@ -315,7 +315,12 @@ export default function ArcadeHub() {
                 onMouseEnter={() => {
                   GtaAudio.playHover();
                   setSelectedCard(id);
-                  cityRef.current?.focusOnLandmark(id);
+                  setHoveredLandmark(id);
+                  cityRef.current?.setHoveredLandmark(id);
+                }}
+                onMouseLeave={() => {
+                  setHoveredLandmark(null);
+                  cityRef.current?.setHoveredLandmark(null);
                 }}
                 onClick={() => enterLandmark(id)}
               >
@@ -336,7 +341,7 @@ export default function ArcadeHub() {
           </button>
         </div>
         <div className="city-controls-hint">
-          Drag to orbit · Scroll to zoom · Click School or Race Track to launch
+          Drag to orbit · Scroll to zoom · Click any 3D landmark (or press 1–4) to play
         </div>
       </footer>
     </div>

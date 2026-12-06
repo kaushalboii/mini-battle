@@ -29,20 +29,12 @@ interface LandmarkDef {
   x: number;
   z: number;
   labelY: number;
+  maxY: number;
   hitRadius: number;
   ringMesh: Mesh3D;
 }
 
-interface CityTrafficVehicle {
-  mesh: Container3D;
-  axis: 'x' | 'z';
-  lanePos: number;
-  t: number;
-  speed: number;
-  dir: 1 | -1;
-}
-
-interface TrackRacer {
+interface LoopVehicle {
   mesh: Container3D;
   progress: number;
   speed: number;
@@ -56,19 +48,19 @@ interface BouncingBall {
   amp: number;
 }
 
-// Clean 4-quadrant coordinates separated by central crossroads at X=0, Z=0 (roads span [-1.4, +1.4])
-const SCHOOL_X = -11.5;
-const SCHOOL_Z = -11.0;
+// 4-Quadrant City Layout inside 54m x 52m city island (Perimeter Ring Road at X=+-24, Z=+-23)
+const SCHOOL_X = -12.0;
+const SCHOOL_Z = -11.5;
 
-const TRACK_X = 12.5;
-const TRACK_Z = 11.2;
+const TRACK_X = 12.6;
+const TRACK_Z = 11.4;
 const TRACK_SCALE = 0.44;
 const CELL_RAW = 9.99;
 
-const BALLS_X = -11.5;
-const BALLS_Z = 11.2;
+const BALLS_X = -12.0;
+const BALLS_Z = 11.4;
 
-const LIGHTHOUSE_X = -32.0;
+const LIGHTHOUSE_X = -35.5;
 const LIGHTHOUSE_Z = 0.0;
 
 const ORIENT_DEG: Record<number, number> = { 0: 0, 10: 180, 16: 90, 22: 270 };
@@ -90,10 +82,6 @@ const MINI_CIRCUIT_CELLS: Array<[number, number, string, number]> = [
 const LOOP_CX = 0.5 * CELL_RAW;
 const LOOP_CZ = 0.5 * CELL_RAW;
 
-/**
- * Generates exact centerline points along the 4 straight tiles and 4 quarter-circle corner arcs
- * (radius = CELL_RAW * 0.5) so cars stay strictly inside their lane and never cross curbs.
- */
 function buildExactCircuitPoints(): Array<{ x: number; z: number }> {
   const pts: Array<{ x: number; z: number }> = [];
   const C = CELL_RAW;
@@ -106,34 +94,89 @@ function buildExactCircuitPoints(): Array<{ x: number; z: number }> {
     }
   };
 
-  const pushArc = (cx: number, cz: number, a0: number, a1: number, steps = 8) => {
+  const pushArc = (cx: number, cz: number, a0: number, a1: number, steps = 10) => {
     for (let i = 0; i < steps; i++) {
       const a = a0 + ((a1 - a0) * i) / steps;
       pts.push({ x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R });
     }
   };
 
-  // 1. Straight [1, 0] (+Z)
   pushLine(1.5 * C, 0.0 * C, 1.5 * C, 1.0 * C);
-  // 2. Corner [1, 1] arc around (1.0*C, 1.0*C): 0 -> PI/2
   pushArc(1.0 * C, 1.0 * C, 0, Math.PI * 0.5);
-  // 3. Straight [0, 1] (-X)
   pushLine(1.0 * C, 1.5 * C, 0.0 * C, 1.5 * C);
-  // 4. Corner [-1, 1] arc around (0.0*C, 1.0*C): PI/2 -> PI
   pushArc(0.0 * C, 1.0 * C, Math.PI * 0.5, Math.PI);
-  // 5. Straight [-1, 0] (-Z)
   pushLine(-0.5 * C, 1.0 * C, -0.5 * C, 0.0 * C);
-  // 6. Corner [-1, -1] arc around (0.0*C, 0.0*C): PI -> 3*PI/2
   pushArc(0.0 * C, 0.0 * C, Math.PI, Math.PI * 1.5);
-  // 7. Straight [0, -1] (+X)
   pushLine(0.0 * C, -0.5 * C, 1.0 * C, -0.5 * C);
-  // 8. Corner [1, -1] arc around (1.0*C, 0.0*C): 3*PI/2 -> 2*PI
   pushArc(1.0 * C, 0.0 * C, Math.PI * 1.5, Math.PI * 2);
 
   return pts;
 }
 
+/**
+ * Closed rectangular perimeter boulevard loop around the city blocks (X = +-24, Z = +-23)
+ * so street traffic drives smoothly around the city without ever teleporting!
+ */
+function buildCityRingLoopPoints(): Array<{ x: number; z: number }> {
+  const pts: Array<{ x: number; z: number }> = [];
+  const X = 24.0;
+  const Z = 23.0;
+  const R = 2.0;
+
+  const pushLine = (x0: number, z0: number, x1: number, z1: number, steps = 12) => {
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      pts.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t });
+    }
+  };
+  const pushArc = (cx: number, cz: number, a0: number, a1: number, steps = 5) => {
+    for (let i = 0; i < steps; i++) {
+      const a = a0 + ((a1 - a0) * i) / steps;
+      pts.push({ x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R });
+    }
+  };
+
+  pushLine(X, -Z + R, X, Z - R);
+  pushArc(X - R, Z - R, 0, Math.PI * 0.5);
+  pushLine(X - R, Z, -X + R, Z);
+  pushArc(-X + R, Z - R, Math.PI * 0.5, Math.PI);
+  pushLine(-X, Z - R, -X, -Z + R);
+  pushArc(-X + R, -Z + R, Math.PI, Math.PI * 1.5);
+  pushLine(-X + R, -Z, X - R, -Z);
+  pushArc(X - R, -Z + R, Math.PI * 1.5, Math.PI * 2);
+
+  return pts;
+}
+
 const EXACT_CIRCUIT_POINTS = buildExactCircuitPoints();
+const CITY_RING_POINTS = buildCityRingLoopPoints();
+
+function sampleLoop(
+  pts: Array<{ x: number; z: number }>,
+  t: number,
+  laneOffset: number,
+): { x: number; z: number; yaw: number } {
+  const n = pts.length;
+  const wrapped = ((t % 1) + 1) % 1;
+  const fIdx = wrapped * n;
+  const i0 = Math.floor(fIdx) % n;
+  const i1 = (i0 + 1) % n;
+  const frac = fIdx - Math.floor(fIdx);
+
+  const p0 = pts[i0];
+  const p1 = pts[i1];
+  const dx = p1.x - p0.x;
+  const dz = p1.z - p0.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const nx = -dz / len;
+  const nz = dx / len;
+
+  return {
+    x: p0.x + dx * frac + nx * laneOffset,
+    z: p0.z + dz * frac + nz * laneOffset,
+    yaw: Math.atan2(dx, dz),
+  };
+}
 
 export class CityHub3D {
   app: Application;
@@ -156,17 +199,17 @@ export class CityHub3D {
   private lighthouseBeam!: Mesh3D;
   private seaMonsterPivot: Container3D | null = null;
 
-  private trafficCars: CityTrafficVehicle[] = [];
-  private trackRacers: TrackRacer[] = [];
+  private streetVehicles: LoopVehicle[] = [];
+  private trackRacers: LoopVehicle[] = [];
   private bouncingBalls: BouncingBall[] = [];
   private clouds: Array<{ mesh: Container3D; speed: number }> = [];
 
-  private orbitYaw = -0.44;
+  private orbitYaw = -0.46;
   private orbitPitch = 0.62;
-  private orbitDist = 35.0;
-  private targetYaw = -0.44;
+  private orbitDist = 38.0;
+  private targetYaw = -0.46;
   private targetPitch = 0.62;
-  private targetDist = 35.0;
+  private targetDist = 38.0;
   private lookTarget = new Vector3(-2.5, 1.0, 0.0);
   private targetLook = new Vector3(-2.5, 1.0, 0.0);
   private camPos = new Vector3();
@@ -219,7 +262,7 @@ export class CityHub3D {
         intensity: 1.15,
       },
       background: 0xb7d5eb,
-      fog: { type: 'linear', color: 0xcbe1f0, near: 64, far: 135 },
+      fog: { type: 'linear', color: 0xcbe1f0, near: 68, far: 145 },
     });
     app.stage.addChild(view3d);
 
@@ -230,12 +273,12 @@ export class CityHub3D {
       shadow: {
         bias: 0.0007,
         normalBias: 0.04,
-        maxDistance: 56,
+        maxDistance: 62,
         cascades: 2,
         lambda: 0.6,
       },
     });
-    sun.position.set(22, 28, -16);
+    sun.position.set(24, 30, -16);
     sun.lookAt({ x: 0, y: 0, z: 0 });
     view3d.root.addChild(sun);
 
@@ -244,7 +287,7 @@ export class CityHub3D {
       intensity: 0.85,
       castShadow: false,
     });
-    fill.position.set(-20, 16, 18);
+    fill.position.set(-22, 18, 20);
     fill.lookAt({ x: 0, y: 0, z: 0 });
     view3d.root.addChild(fill);
 
@@ -266,103 +309,120 @@ export class CityHub3D {
   private buildCityBase(): void {
     const root = this.view3d.root;
 
-    // Ocean & Island Turf (48 x 46 centered at 0, 0)
+    // Ocean & Harbor Seawall Base (55 x 53 island centered at 0, 0)
     const ocean = new Mesh3D({
-      geometry: createBoxGeo(190, 0.4, 190),
+      geometry: createBoxGeo(210, 0.4, 210),
       material: new Material3D({ baseColor: 0x3b9cd9, metallic: 0.12, roughness: 0.25 }),
       receiveShadow: true,
     });
-    ocean.position.set(-4, -0.5, 0);
+    ocean.position.set(-5, -0.55, 0);
     root.addChild(ocean);
 
+    const seawallMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
+    const seawall = new Mesh3D({ geometry: createBoxGeo(55.4, 0.65, 53.4), material: seawallMat, receiveShadow: true });
+    seawall.position.set(0, -0.32, 0);
+    root.addChild(seawall);
+
     const grassMat = new Material3D({ baseColorTexture: this.tex.grassTurf, roughness: 0.92, metallic: 0.0 });
-    const grass = new Mesh3D({
-      geometry: createBoxGeo(48, 0.5, 46),
-      material: grassMat,
-      receiveShadow: true,
-    });
-    grass.position.set(0, -0.25, 0);
+    const grass = new Mesh3D({ geometry: createBoxGeo(54, 0.12, 52), material: grassMat, receiveShadow: true });
+    grass.position.set(0, -0.02, 0);
     root.addChild(grass);
 
-    // Clean central crossroads ONLY along X=0 and Z=0 (zero roads inside any game quadrant!)
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.86, metallic: 0.0 });
+    // Sidewalks & Streets: Central Crossroads (X=0, Z=0) + Outer Ring Boulevard (X=+-24, Z=+-23)
     const asphaltMat = new Material3D({ baseColorTexture: this.tex.roadAsphalt, roughness: 0.78, metallic: 0.05 });
 
-    const walkNS = new Mesh3D({ geometry: createBoxGeo(4.2, 0.04, 44.5), material: stoneMat, receiveShadow: true });
-    walkNS.position.set(0, 0.02, 0);
+    // Sidewalk strips
+    const walkNS = new Mesh3D({ geometry: createBoxGeo(4.2, 0.04, 49.6), material: seawallMat, receiveShadow: true });
+    walkNS.position.set(0, 0.04, 0);
+    const walkEW = new Mesh3D({ geometry: createBoxGeo(51.6, 0.04, 4.2), material: seawallMat, receiveShadow: true });
+    walkEW.position.set(0, 0.04, 0);
     root.addChild(walkNS);
-
-    const walkEW = new Mesh3D({ geometry: createBoxGeo(46.5, 0.04, 4.2), material: stoneMat, receiveShadow: true });
-    walkEW.position.set(0, 0.02, 0);
     root.addChild(walkEW);
 
-    const roadNS = new Mesh3D({ geometry: createBoxGeo(2.8, 0.055, 44), material: asphaltMat, receiveShadow: true });
-    roadNS.position.set(0, 0.032, 0);
+    // Central cross-boulevards
+    const roadNS = new Mesh3D({ geometry: createBoxGeo(2.8, 0.055, 48.6), material: asphaltMat, receiveShadow: true });
+    roadNS.position.set(0, 0.05, 0);
+    const roadEW = new Mesh3D({ geometry: createBoxGeo(50.6, 0.055, 2.8), material: asphaltMat, receiveShadow: true });
+    roadEW.position.set(0, 0.05, 0);
     root.addChild(roadNS);
-
-    const roadEW = new Mesh3D({ geometry: createBoxGeo(46, 0.055, 2.8), material: asphaltMat, receiveShadow: true });
-    roadEW.position.set(0, 0.032, 0);
     root.addChild(roadEW);
 
-    // Yellow dashed centerlines & white crosswalks at (0, 0)
+    // Outer Ring Boulevard (completely framing the 4 city blocks!)
+    const ringN = new Mesh3D({ geometry: createBoxGeo(51.2, 0.055, 2.6), material: asphaltMat, receiveShadow: true });
+    ringN.position.set(0, 0.05, -23.0);
+    const ringS = new Mesh3D({ geometry: createBoxGeo(51.2, 0.055, 2.6), material: asphaltMat, receiveShadow: true });
+    ringS.position.set(0, 0.05, 23.0);
+    const ringW = new Mesh3D({ geometry: createBoxGeo(2.6, 0.055, 48.6), material: asphaltMat, receiveShadow: true });
+    ringW.position.set(-24.0, 0.05, 0);
+    const ringE = new Mesh3D({ geometry: createBoxGeo(2.6, 0.055, 48.6), material: asphaltMat, receiveShadow: true });
+    ringE.position.set(24.0, 0.05, 0);
+    root.addChild(ringN);
+    root.addChild(ringS);
+    root.addChild(ringW);
+    root.addChild(ringE);
+
+    // Road lane dashes & 4-way zebra crosswalks at (0, 0)
     const stripeMat = new FlatMaterial({ baseColor: [0.98, 0.85, 0.3, 0.9] });
     setPolygonOffset(stripeMat, -2);
     for (let z = -20; z <= 20; z += 2.4) {
-      if (Math.abs(z) < 3.6) continue;
+      if (Math.abs(z) < 3.8) continue;
       const s = new Mesh3D({ geometry: createBoxGeo(0.14, 0.01, 1.0), material: stripeMat });
-      s.position.set(0, 0.064, z);
+      s.position.set(0, 0.082, z);
       root.addChild(s);
     }
     for (let x = -21; x <= 21; x += 2.4) {
-      if (Math.abs(x) < 3.6) continue;
+      if (Math.abs(x) < 3.8) continue;
       const s = new Mesh3D({ geometry: createBoxGeo(1.0, 0.01, 0.14), material: stripeMat });
-      s.position.set(x, 0.064, 0);
+      s.position.set(x, 0.082, 0);
       root.addChild(s);
     }
 
     const whiteMat = new FlatMaterial({ baseColor: [0.96, 0.96, 0.96, 0.9] });
     setPolygonOffset(whiteMat, -2);
     for (let i = -3; i <= 3; i++) {
+      // North & South crosswalks
       const cwN = new Mesh3D({ geometry: createBoxGeo(0.24, 0.01, 0.9), material: whiteMat });
-      cwN.position.set(i * 0.36, 0.064, -2.0);
-      root.addChild(cwN);
-
+      cwN.position.set(i * 0.36, 0.082, -2.2);
       const cwS = new Mesh3D({ geometry: createBoxGeo(0.24, 0.01, 0.9), material: whiteMat });
-      cwS.position.set(i * 0.36, 0.064, 2.0);
+      cwS.position.set(i * 0.36, 0.082, 2.2);
+      // East & West crosswalks
+      const cwE = new Mesh3D({ geometry: createBoxGeo(0.9, 0.01, 0.24), material: whiteMat });
+      cwE.position.set(2.2, 0.082, i * 0.36);
+      const cwW = new Mesh3D({ geometry: createBoxGeo(0.9, 0.01, 0.24), material: whiteMat });
+      cwW.position.set(-2.2, 0.082, i * 0.36);
+      root.addChild(cwN);
       root.addChild(cwS);
+      root.addChild(cwE);
+      root.addChild(cwW);
     }
 
-    // Central Clock Tower Plaza at (0, 0)
-    const plaza = new Mesh3D({ geometry: createCylinderGeo(3.4, 3.5, 0.12, 28, 'y', true), material: stoneMat, receiveShadow: true });
-    plaza.position.set(0, 0.06, 0);
+    // Central Clock Tower Plaza & Traffic Signals
+    const plaza = new Mesh3D({ geometry: createCylinderGeo(3.4, 3.5, 0.12, 28, 'y', true), material: seawallMat, receiveShadow: true });
+    plaza.position.set(0, 0.08, 0);
     root.addChild(plaza);
     this.buildClockTower(0, 0);
+    this.buildTrafficSignals();
 
     // Quadrant 1 (NW): School Campus
     this.buildSchoolCourtyard(SCHOOL_X, SCHOOL_Z);
     root.addChild(this.schoolRoot);
 
-    // Quadrant 2 (SE): Grand Prix Racing Circuit (completely clear of all roads!)
+    // Quadrant 2 (SE): Grand Prix Circuit + Supported Entrance Gantry Gate
     this.trackRoot.position.set(
       TRACK_X - LOOP_CX * TRACK_SCALE,
-      0.04,
+      0.06,
       TRACK_Z - LOOP_CZ * TRACK_SCALE,
     );
     this.trackRoot.scale.set(TRACK_SCALE, TRACK_SCALE, TRACK_SCALE);
     root.addChild(this.trackRoot);
+    this.buildTrackEntranceGate();
     const trackRing = this.createSelectionRing(TRACK_X, TRACK_Z, 8.8, [0.22, 0.74, 0.98, 0.85]);
-    const trackSign = new Mesh3D({
-      geometry: createBoxGeo(3.4, 0.8, 0.2),
-      material: new Material3D({ baseColorTexture: this.tex.signTrack, roughness: 0.4, metallic: 0.1 }),
-      castShadow: true,
-    });
-    trackSign.position.set(TRACK_X, 2.6, TRACK_Z);
-    root.addChild(trackSign);
     this.landmarks.push({
       id: 'racing',
       x: TRACK_X,
       z: TRACK_Z,
-      labelY: 3.6,
+      labelY: 3.8,
+      maxY: 4.5,
       hitRadius: 8.8,
       ringMesh: trackRing,
     });
@@ -370,10 +430,10 @@ export class CityHub3D {
     // Quadrant 3 (SW): Ball Guys Toy Dome
     this.buildBallGuysArena(BALLS_X, BALLS_Z);
 
-    // Quadrant 4 (NE): Downtown Skyline & Park
+    // Quadrant 4 (NE): Real Multi-Block City Skyline & Park
     this.buildNEDowntownDistrict();
 
-    // West Harbor Pier & Ocean Island -> Last Light Lighthouse
+    // West Harbor Pier, Marina Sailboat & Last Light Lighthouse Island
     this.buildLastLightIsland(LIGHTHOUSE_X, LIGHTHOUSE_Z);
     root.addChild(this.lighthouseRoot);
 
@@ -386,7 +446,6 @@ export class CityHub3D {
   private async loadRealGameDistricts(): Promise<void> {
     this.onAssetsReady?.(false, 'Loading 3D models (Classroom, Track & Sea Beasts)...');
 
-    // 1. Load school_classroom.glb inside School Campus
     try {
       const classroomGltf = await Assets.load('./models/school_classroom.glb');
       if (this.disposed) return;
@@ -410,11 +469,11 @@ export class CityHub3D {
 
       const scale = 0.56;
       classroom.scale.set(scale, scale, scale);
-      classroom.position.set(SCHOOL_X - 4.08 * scale, 0.1, SCHOOL_Z + 4.11 * scale);
+      classroom.position.set(SCHOOL_X - 4.08 * scale, 0.12, SCHOOL_Z + 4.11 * scale);
       this.schoolRoot.addChild(classroom);
 
       const deskWorldX = SCHOOL_X + (3.07 - 4.08) * scale;
-      const deskWorldY = 0.1 + 1.19 * scale;
+      const deskWorldY = 0.12 + 1.19 * scale;
       const deskWorldZ = SCHOOL_Z + (-3.78 + 4.11) * scale;
 
       const pen1 = buildPenModel(PEN_SKINS[0]);
@@ -437,7 +496,6 @@ export class CityHub3D {
       // Courtyard stands even if GLB fails
     }
 
-    // 2. Load Last Light sea monsters around Lighthouse Island
     try {
       const [tentSrc, eelSrc] = await Promise.all([
         Assets.load('./models/last-light/kraken_tentacle.glb').catch(() => null),
@@ -465,7 +523,6 @@ export class CityHub3D {
       // Optional sea monster preview
     }
 
-    // 3. Load Kenney Racing track pieces & vehicles
     const keys = [
       'track-finish',
       'track-straight',
@@ -509,7 +566,6 @@ export class CityHub3D {
         this.placeKenneyPiece(sources['decoration-tents'], this.trackRoot, 0.5 * CELL_RAW, 0.5, 0.5 * CELL_RAW, 0);
       }
 
-      // 3 Kenney GT trucks staying cleanly in distinct lanes along the exact circular-arc path!
       const racerKeys = ['vehicle-truck-yellow', 'vehicle-truck-red', 'vehicle-truck-purple'];
       racerKeys.forEach((rk, idx) => {
         if (!sources[rk]) return;
@@ -524,29 +580,22 @@ export class CityHub3D {
         });
       });
 
-      // City street vehicles stay strictly on X=0 and Z=0 avenues (never entering quadrants!)
-      const streetSpecs: Array<{ key: string; axis: 'x' | 'z'; lanePos: number; t: number; speed: number; dir: 1 | -1 }> = [
-        { key: 'vehicle-truck-green', axis: 'z', lanePos: 0.72, t: -16, speed: 3.6, dir: 1 },
-        { key: 'vehicle-truck-red', axis: 'z', lanePos: -0.72, t: 14, speed: 3.3, dir: -1 },
-        { key: 'vehicle-truck-yellow', axis: 'x', lanePos: 0.72, t: -18, speed: 3.9, dir: 1 },
-        { key: 'vehicle-truck-purple', axis: 'x', lanePos: -0.72, t: 16, speed: 3.5, dir: -1 },
-      ];
-      for (const s of streetSpecs) {
-        if (!sources[s.key]) continue;
-        const car = new Model3D({ source: sources[s.key] as any, castShadow: true });
+      // Street vehicles cruise smoothly around the closed Outer City Ring Boulevard!
+      const ringKeys = ['vehicle-truck-green', 'vehicle-truck-red', 'vehicle-truck-yellow', 'vehicle-truck-purple'];
+      ringKeys.forEach((rk, idx) => {
+        if (!sources[rk]) return;
+        const car = new Model3D({ source: sources[rk] as any, castShadow: true });
         car.scale.set(0.32, 0.32, 0.32);
         this.trafficRoot.addChild(car);
-        this.trafficCars.push({
+        this.streetVehicles.push({
           mesh: car,
-          axis: s.axis,
-          lanePos: s.lanePos,
-          t: s.t,
-          speed: s.speed,
-          dir: s.dir,
+          progress: idx / ringKeys.length,
+          speed: idx % 2 === 0 ? 0.042 : -0.038,
+          laneOffset: idx % 2 === 0 ? 0.65 : -0.65,
         });
-      }
+      });
     } catch {
-      // Ignore CDN hiccup
+      // Ignore optional CDN hiccup
     }
 
     if (!this.disposed) {
@@ -576,7 +625,7 @@ export class CityHub3D {
 
   private buildClockTower(x: number, z: number): void {
     const group = new Container3D();
-    group.position.set(x, 0.12, z);
+    group.position.set(x, 0.14, z);
 
     const brickMat = new Material3D({ baseColorTexture: this.tex.brickSchool, roughness: 0.72, metallic: 0.0 });
     const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.7, metallic: 0.0 });
@@ -603,6 +652,58 @@ export class CityHub3D {
     this.view3d.root.addChild(group);
   }
 
+  private buildTrafficSignals(): void {
+    const poleMat = new Material3D({ baseColor: 0x1e293b, metallic: 0.65, roughness: 0.35 });
+    const greenMat = new Material3D({ baseColor: 0x22c55e, roughness: 0.2, metallic: 0.0 });
+    const redMat = new Material3D({ baseColor: 0xef4444, roughness: 0.2, metallic: 0.0 });
+
+    for (const [sx, sz, isGreen] of [
+      [-1.9, -1.9, true],
+      [1.9, 1.9, true],
+      [-1.9, 1.9, false],
+      [1.9, -1.9, false],
+    ] as Array<[number, number, boolean]>) {
+      const pole = new Mesh3D({ geometry: createCylinderGeo(0.06, 0.08, 1.85, 8, 'y', true), material: poleMat, castShadow: true });
+      pole.position.set(sx, 0.95, sz);
+      this.view3d.root.addChild(pole);
+
+      const box = new Mesh3D({ geometry: createBoxGeo(0.22, 0.48, 0.22), material: poleMat });
+      box.position.set(sx, 1.95, sz);
+      this.view3d.root.addChild(box);
+
+      const lamp = new Mesh3D({
+        geometry: createSphereGeo(0.09, 8, 6),
+        material: isGreen ? greenMat : redMat,
+      });
+      lamp.position.set(sx, 1.95, sz);
+      this.view3d.root.addChild(lamp);
+    }
+  }
+
+  private buildTrackEntranceGate(): void {
+    // Supported steel gantry arch at the west/trackside entrance facing the city!
+    const steelMat = new Material3D({ baseColor: 0x475569, metallic: 0.7, roughness: 0.3 });
+    const gx = TRACK_X - 7.1;
+    const gz = TRACK_Z;
+
+    for (const dz of [-1.8, 1.8]) {
+      const post = new Mesh3D({ geometry: createCylinderGeo(0.14, 0.16, 2.8, 10, 'y', true), material: steelMat, castShadow: true });
+      post.position.set(gx, 1.4, gz + dz);
+      this.view3d.root.addChild(post);
+    }
+    const beam = new Mesh3D({ geometry: createBoxGeo(0.24, 0.24, 4.0), material: steelMat, castShadow: true });
+    beam.position.set(gx, 2.8, gz);
+    this.view3d.root.addChild(beam);
+
+    const trackSign = new Mesh3D({
+      geometry: createBoxGeo(0.22, 0.85, 3.4),
+      material: new Material3D({ baseColorTexture: this.tex.signTrack, roughness: 0.4, metallic: 0.1 }),
+      castShadow: true,
+    });
+    trackSign.position.set(gx, 3.15, gz);
+    this.view3d.root.addChild(trackSign);
+  }
+
   private createSelectionRing(x: number, z: number, radius: number, color: [number, number, number, number]): Mesh3D {
     const mat = new FlatMaterial({ baseColor: color, alphaMode: 'blend', doubleSided: true });
     setPolygonOffset(mat, -3);
@@ -611,7 +712,7 @@ export class CityHub3D {
       material: mat,
       castShadow: false,
     });
-    ring.position.set(x, 0.09, z);
+    ring.position.set(x, 0.11, z);
     this.view3d.root.addChild(ring);
     return ring;
   }
@@ -625,29 +726,38 @@ export class CityHub3D {
     const roofMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.62, metallic: 0.05 });
     const trimMat = new Material3D({ baseColor: 0xf3ead8, roughness: 0.6, metallic: 0.0 });
 
-    const yard = new Mesh3D({ geometry: createBoxGeo(11.6, 0.1, 12.2), material: stoneMat, receiveShadow: true });
-    yard.position.y = 0.05;
+    const yard = new Mesh3D({ geometry: createBoxGeo(12.0, 0.1, 12.6), material: stoneMat, receiveShadow: true });
+    yard.position.y = 0.06;
     group.addChild(yard);
 
-    // Exterior brick shell with 14cm clearance outside school_classroom.glb
     const shellW = 9.75;
     const shellD = 10.0;
     const wallH = 2.86;
     const wallT = 0.2;
 
     const backWall = new Mesh3D({ geometry: createBoxGeo(shellW, wallH, wallT), material: brickMat, castShadow: true, receiveShadow: true });
-    backWall.position.set(0, wallH * 0.5 + 0.08, -shellD * 0.5);
+    backWall.position.set(0, wallH * 0.5 + 0.1, -shellD * 0.5);
     group.addChild(backWall);
 
     const leftWall = new Mesh3D({ geometry: createBoxGeo(wallT, wallH, shellD), material: brickMat, castShadow: true, receiveShadow: true });
-    leftWall.position.set(-shellW * 0.5, wallH * 0.5 + 0.08, 0);
-    const rightWall = new Mesh3D({ geometry: createBoxGeo(wallT, wallH, shellD), material: brickMat, castShadow: true, receiveShadow: true });
-    rightWall.position.set(shellW * 0.5, wallH * 0.5 + 0.08, 0);
+    leftWall.position.set(-shellW * 0.5, wallH * 0.5 + 0.1, 0);
     group.addChild(leftWall);
-    group.addChild(rightWall);
+
+    // Right wall (+X) has lower sill + piers so classroom's real glass Pencere windows shine through!
+    const rightSill = new Mesh3D({ geometry: createBoxGeo(wallT, 1.0, shellD), material: brickMat, castShadow: true });
+    rightSill.position.set(shellW * 0.5, 0.6, 0);
+    const rightLintel = new Mesh3D({ geometry: createBoxGeo(wallT, 0.55, shellD), material: brickMat, castShadow: true });
+    rightLintel.position.set(shellW * 0.5, wallH - 0.18, 0);
+    group.addChild(rightSill);
+    group.addChild(rightLintel);
+    for (const pz of [-4.6, -1.5, 1.5, 4.6]) {
+      const pier = new Mesh3D({ geometry: createBoxGeo(wallT, wallH, 0.75), material: brickMat, castShadow: true });
+      pier.position.set(shellW * 0.5, wallH * 0.5 + 0.1, pz);
+      group.addChild(pier);
+    }
 
     const frontWall = new Mesh3D({ geometry: createBoxGeo(shellW, wallH, wallT), material: brickMat, castShadow: true, receiveShadow: true });
-    frontWall.position.set(0, wallH * 0.5 + 0.08, shellD * 0.5);
+    frontWall.position.set(0, wallH * 0.5 + 0.1, shellD * 0.5);
     group.addChild(frontWall);
 
     const portico = new Mesh3D({ geometry: createBoxGeo(2.6, 2.3, 1.05), material: trimMat, castShadow: true });
@@ -673,18 +783,17 @@ export class CityHub3D {
     door.position.set(0, 0.8, shellD * 0.5 + 1.05);
     group.addChild(door);
 
-    // Narrow cornice eaves centered over the exterior walls (leaves entire interior classroom open!)
     const eaveL = new Mesh3D({ geometry: createRoofPrismGeo(0.75, 0.45, shellD + 0.3), material: roofMat, castShadow: true });
-    eaveL.position.set(-shellW * 0.5, wallH + 0.08, 0);
+    eaveL.position.set(-shellW * 0.5, wallH + 0.1, 0);
     const eaveR = new Mesh3D({ geometry: createRoofPrismGeo(0.75, 0.45, shellD + 0.3), material: roofMat, castShadow: true });
-    eaveR.position.set(shellW * 0.5, wallH + 0.08, 0);
+    eaveR.position.set(shellW * 0.5, wallH + 0.1, 0);
     group.addChild(eaveL);
     group.addChild(eaveR);
 
     const woodMat = new Material3D({ baseColor: 0x8b5a2b, roughness: 0.75, metallic: 0.0 });
     for (const bx of [-3.2, 3.2]) {
       const bench = new Mesh3D({ geometry: createBoxGeo(1.2, 0.36, 0.48), material: woodMat, castShadow: true });
-      bench.position.set(bx, 0.28, shellD * 0.5 + 0.7);
+      bench.position.set(bx, 0.28, shellD * 0.5 + 0.75);
       group.addChild(bench);
     }
 
@@ -693,14 +802,14 @@ export class CityHub3D {
       material: new Material3D({ baseColor: 0xe2e8f0, metallic: 0.7, roughness: 0.25 }),
       castShadow: true,
     });
-    pole.position.set(-4.6, 2.0, shellD * 0.5 + 0.7);
+    pole.position.set(-4.6, 2.0, shellD * 0.5 + 0.75);
     group.addChild(pole);
 
     this.flagMesh = new Mesh3D({
       geometry: createBoxGeo(1.05, 0.56, 0.05),
       material: new Material3D({ baseColor: 0xf59e0b, metallic: 0.0, roughness: 0.7 }),
     });
-    this.flagMesh.position.set(-4.05, 3.65, shellD * 0.5 + 0.7);
+    this.flagMesh.position.set(-4.05, 3.65, shellD * 0.5 + 0.75);
     group.addChild(this.flagMesh);
 
     this.pencilEmblem = new Container3D();
@@ -734,6 +843,7 @@ export class CityHub3D {
       x: cx,
       z: cz,
       labelY: 5.1,
+      maxY: 5.6,
       hitRadius: 6.6,
       ringMesh: ring,
     });
@@ -749,7 +859,7 @@ export class CityHub3D {
       material: stoneMat,
       receiveShadow: true,
     });
-    deck.position.y = 0.07;
+    deck.position.y = 0.08;
     group.addChild(deck);
 
     const jarBase = new Mesh3D({
@@ -757,7 +867,7 @@ export class CityHub3D {
       material: new Material3D({ baseColor: 0x0f172a, metallic: 0.25, roughness: 0.35 }),
       castShadow: true,
     });
-    jarBase.position.y = 0.35;
+    jarBase.position.y = 0.36;
     group.addChild(jarBase);
 
     const hazardMat = new Material3D({ baseColorTexture: this.tex.hazardStripe, roughness: 0.4, metallic: 0.1 });
@@ -769,16 +879,18 @@ export class CityHub3D {
     rimRing.position.y = 2.55;
     group.addChild(rimRing);
 
-    const glassMat = new FlatMaterial({ baseColor: [0.75, 0.92, 1.0, 0.22], alphaMode: 'blend', doubleSided: true });
-    const jarWall = new Mesh3D({
-      geometry: createCylinderGeo(2.96, 2.96, 1.95, 32, 'y', false),
-      material: glassMat,
-      castShadow: false,
-    });
-    jarWall.position.y = 1.55;
-    group.addChild(jarWall);
-
+    // 8 Sleek Chrome Jar Ribs so all 5 cartoon-eyed spheres inside are 100% crisp and clear!
     const gantryMat = new Material3D({ baseColor: 0x64748b, metallic: 0.78, roughness: 0.28 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rib = new Mesh3D({
+        geometry: createCylinderGeo(0.06, 0.06, 1.95, 8, 'y', true),
+        material: gantryMat,
+      });
+      rib.position.set(Math.cos(a) * 2.98, 1.55, Math.sin(a) * 2.98);
+      group.addChild(rib);
+    }
+
     const yellowMat = new Material3D({ baseColor: 0xfacc15, metallic: 0.2, roughness: 0.32 });
     for (const sx of [-3.5, 3.5]) {
       const post = new Mesh3D({ geometry: createCylinderGeo(0.15, 0.18, 4.3, 12, 'y', true), material: gantryMat, castShadow: true });
@@ -825,7 +937,7 @@ export class CityHub3D {
       });
       ballRoot.addChild(sphere);
 
-      const baseY = 0.64 + b.r;
+      const baseY = 0.65 + b.r;
       ballRoot.position.set(b.x, baseY, b.z);
       group.addChild(ballRoot);
       this.bouncingBalls.push({ root: ballRoot, baseY, phase: b.phase, amp: 0.42 });
@@ -839,25 +951,43 @@ export class CityHub3D {
       x: cx,
       z: cz,
       labelY: 5.1,
+      maxY: 5.4,
       hitRadius: 5.5,
       ringMesh: ring,
     });
   }
 
   private buildLastLightIsland(cx: number, cz: number): void {
-    // Wooden Harbor Pier connecting West road to the sea overlooking Lighthouse Island
     const woodMat = new Material3D({ baseColor: 0x78350f, roughness: 0.82, metallic: 0.0 });
-    const pier = new Mesh3D({ geometry: createBoxGeo(5.2, 0.22, 2.2), material: woodMat, castShadow: true, receiveShadow: true });
-    pier.position.set(-25.8, 0.02, 0);
+    const pier = new Mesh3D({ geometry: createBoxGeo(6.4, 0.22, 2.2), material: woodMat, castShadow: true, receiveShadow: true });
+    pier.position.set(-28.4, 0.02, 0);
     this.lighthouseRoot.addChild(pier);
 
-    for (const px of [-24.5, -26.2, -28.0]) {
+    for (const px of [-26.2, -28.4, -30.6]) {
       for (const pz of [-0.9, 0.9]) {
         const post = new Mesh3D({ geometry: createCylinderGeo(0.12, 0.14, 1.2, 8, 'y', true), material: woodMat });
         post.position.set(px, -0.3, pz);
         this.lighthouseRoot.addChild(post);
       }
     }
+
+    // Moored Harbor Sailboat near the pier
+    const boatHull = new Mesh3D({
+      geometry: createBoxGeo(1.1, 0.4, 2.2),
+      material: new Material3D({ baseColor: 0xf8fafc, roughness: 0.5, metallic: 0.05 }),
+      castShadow: true,
+    });
+    boatHull.position.set(-29.2, -0.1, 3.6);
+    const mast = new Mesh3D({ geometry: createCylinderGeo(0.04, 0.05, 1.9, 8, 'y', true), material: woodMat });
+    mast.position.set(-29.2, 0.9, 3.6);
+    const sail = new Mesh3D({
+      geometry: createBoxGeo(0.06, 1.4, 1.1),
+      material: new Material3D({ baseColor: 0xfef3c7, roughness: 0.8, metallic: 0.0 }),
+    });
+    sail.position.set(-29.2, 1.0, 3.9);
+    this.lighthouseRoot.addChild(boatHull);
+    this.lighthouseRoot.addChild(mast);
+    this.lighthouseRoot.addChild(sail);
 
     const island = new Container3D();
     island.position.set(cx, 0, cz);
@@ -904,7 +1034,6 @@ export class CityHub3D {
     sign.position.set(0, 6.45, 0);
     island.addChild(sign);
 
-    // Rotating golden lighthouse beam wedge over the sea
     const beamMat = new FlatMaterial({ baseColor: [1.0, 0.9, 0.48, 0.35], alphaMode: 'blend', doubleSided: true });
     this.lighthouseBeam = new Mesh3D({
       geometry: createCylinderGeo(1.8, 0.25, 8.5, 14, 'z', true),
@@ -922,31 +1051,33 @@ export class CityHub3D {
       x: cx,
       z: cz,
       labelY: 7.2,
+      maxY: 7.5,
       hitRadius: 5.4,
       ringMesh: ring,
     });
   }
 
   private buildNEDowntownDistrict(): void {
-    // Strictly inside NE Quadrant: X in [3.5..21.5], Z in [-20.5..-3.5]
+    // Strictly inside NE Quadrant: X in [3.2..21.8], Z in [-20.5..-3.2]
     const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
-    const plaza = new Mesh3D({ geometry: createBoxGeo(17.5, 0.08, 16.5), material: stoneMat, receiveShadow: true });
-    plaza.position.set(12.5, 0.04, -12.0);
+    const plaza = new Mesh3D({ geometry: createBoxGeo(18.2, 0.08, 16.8), material: stoneMat, receiveShadow: true });
+    plaza.position.set(12.5, 0.05, -11.8);
     this.view3d.root.addChild(plaza);
 
-    const buildings: Array<{ x: number; z: number; w: number; h: number; d: number; facade: number; pitched: boolean }> = [
-      { x: 6.2, z: -6.2, w: 3.4, h: 4.8, d: 3.2, facade: 0, pitched: true },
-      { x: 11.6, z: -6.4, w: 3.6, h: 6.2, d: 3.4, facade: 1, pitched: false },
-      { x: 17.5, z: -6.2, w: 3.4, h: 4.4, d: 3.2, facade: 2, pitched: true },
-      { x: 6.4, z: -12.2, w: 3.4, h: 5.8, d: 3.2, facade: 3, pitched: false },
-      { x: 17.4, z: -12.2, w: 3.6, h: 5.0, d: 3.4, facade: 0, pitched: true },
-      { x: 6.4, z: -17.8, w: 3.4, h: 4.2, d: 3.0, facade: 2, pitched: true },
-      { x: 12.0, z: -17.8, w: 3.8, h: 6.8, d: 3.4, facade: 1, pitched: false },
-      { x: 17.8, z: -17.8, w: 3.4, h: 4.6, d: 3.0, facade: 3, pitched: true },
+    const buildings: Array<{ x: number; z: number; w: number; h: number; d: number; facade: number; pitched: boolean; tower?: boolean }> = [
+      { x: 6.2, z: -6.0, w: 3.4, h: 5.0, d: 3.2, facade: 0, pitched: true },
+      { x: 11.8, z: -6.2, w: 3.8, h: 7.6, d: 3.4, facade: 1, pitched: false, tower: true },
+      { x: 17.8, z: -6.0, w: 3.4, h: 4.6, d: 3.2, facade: 2, pitched: true },
+      { x: 6.4, z: -12.0, w: 3.4, h: 6.4, d: 3.2, facade: 3, pitched: false },
+      { x: 17.8, z: -12.0, w: 3.6, h: 5.4, d: 3.4, facade: 0, pitched: true },
+      { x: 6.4, z: -17.8, w: 3.4, h: 4.4, d: 3.0, facade: 2, pitched: true },
+      { x: 12.0, z: -17.8, w: 4.0, h: 8.6, d: 3.4, facade: 1, pitched: false, tower: true },
+      { x: 18.0, z: -17.8, w: 3.4, h: 4.8, d: 3.0, facade: 3, pitched: true },
     ];
 
     const roofTileMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.65, metallic: 0.05 });
     const acMat = new Material3D({ baseColor: 0x94a3b8, roughness: 0.45, metallic: 0.4 });
+    const waterTankMat = new Material3D({ baseColor: 0x78350f, roughness: 0.75, metallic: 0.1 });
 
     for (const bInfo of buildings) {
       const mat = new Material3D({
@@ -961,7 +1092,7 @@ export class CityHub3D {
         castShadow: true,
         receiveShadow: true,
       });
-      body.position.set(bInfo.x, bInfo.h * 0.5 + 0.06, bInfo.z);
+      body.position.set(bInfo.x, bInfo.h * 0.5 + 0.08, bInfo.z);
       this.view3d.root.addChild(body);
 
       if (bInfo.pitched) {
@@ -970,7 +1101,7 @@ export class CityHub3D {
           material: roofTileMat,
           castShadow: true,
         });
-        roof.position.set(bInfo.x, bInfo.h + 0.06, bInfo.z);
+        roof.position.set(bInfo.x, bInfo.h + 0.08, bInfo.z);
         this.view3d.root.addChild(roof);
       } else {
         const parapet = new Mesh3D({
@@ -978,20 +1109,30 @@ export class CityHub3D {
           material: stoneMat,
           castShadow: true,
         });
-        parapet.position.set(bInfo.x, bInfo.h + 0.18, bInfo.z);
+        parapet.position.set(bInfo.x, bInfo.h + 0.2, bInfo.z);
         this.view3d.root.addChild(parapet);
 
         const hvac = new Mesh3D({
-          geometry: createBoxGeo(0.9, 0.45, 0.7),
+          geometry: createBoxGeo(0.95, 0.45, 0.75),
           material: acMat,
           castShadow: true,
         });
-        hvac.position.set(bInfo.x + 0.35, bInfo.h + 0.5, bInfo.z - 0.2);
+        hvac.position.set(bInfo.x + 0.45, bInfo.h + 0.52, bInfo.z - 0.25);
         this.view3d.root.addChild(hvac);
+
+        if (bInfo.tower) {
+          const tank = new Mesh3D({
+            geometry: createCylinderGeo(0.45, 0.48, 0.9, 12, 'y', true),
+            material: waterTankMat,
+            castShadow: true,
+          });
+          tank.position.set(bInfo.x - 0.65, bInfo.h + 0.75, bInfo.z + 0.35);
+          this.view3d.root.addChild(tank);
+        }
       }
     }
 
-    // Center Park Fountain inside NE Downtown Plaza at (12.0, -12.0)
+    // Park Fountain & Benches in NE Downtown Plaza at (12.0, -12.0)
     const fountainBase = new Mesh3D({
       geometry: createCylinderGeo(1.8, 2.0, 0.35, 20, 'y', true),
       material: stoneMat,
@@ -1010,9 +1151,9 @@ export class CityHub3D {
 
   private buildStreetLamps(): void {
     const spots: Array<[number, number]> = [
-      [-1.8, -5.0], [-1.8, 5.0], [1.8, -5.0], [1.8, 5.0],
-      [-6.0, -1.8], [6.0, -1.8], [-6.0, 1.8], [6.0, 1.8],
-      [-15.5, -1.8], [15.5, -1.8], [-15.5, 1.8], [15.5, 1.8],
+      [-1.8, -6.5], [-1.8, 6.5], [1.8, -6.5], [1.8, 6.5],
+      [-6.5, -1.8], [6.5, -1.8], [-6.5, 1.8], [6.5, 1.8],
+      [-17.5, -1.8], [17.5, -1.8], [-17.5, 1.8], [17.5, 1.8],
     ];
     const poleMat = new Material3D({ baseColor: 0x334155, metallic: 0.65, roughness: 0.35 });
     const bulbMat = new Material3D({ baseColor: 0xfef08a, metallic: 0.0, roughness: 0.2 });
@@ -1029,10 +1170,9 @@ export class CityHub3D {
   }
 
   private buildCityTrees(): void {
-    // Carefully placed in green park strips outside buildings, roads, and track
     const spots: Array<[number, number]> = [
-      [-3.5, -3.5], [-3.5, -18.5], [-19.5, -4.0], [-19.5, -18.5],
-      [-3.5, 4.0], [-3.5, 19.0], [-19.5, 4.0], [-19.5, 18.5],
+      [-3.5, -3.5], [-3.5, -19.5], [-20.5, -3.8], [-20.5, -19.5],
+      [-3.5, 3.8], [-3.5, 19.5], [-20.5, 3.8], [-20.5, 19.5],
       [3.5, -3.5], [21.5, -3.5], [21.5, -20.5], [3.5, -20.5],
       [3.8, 3.8], [21.2, 3.8], [21.2, 19.8], [3.8, 19.8],
     ];
@@ -1075,7 +1215,7 @@ export class CityHub3D {
       [-18, 17.5, -12, 0.45],
       [7, 18.5, -15, 0.35],
       [16, 16.5, 10, 0.5],
-      [-26, 16.0, 12, 0.4],
+      [-28, 16.0, 12, 0.4],
     ];
     for (const [x, y, z, spd] of positions) {
       const g = new Container3D();
@@ -1101,21 +1241,21 @@ export class CityHub3D {
 
   zoomBy(delta: number): void {
     this.focusZoomId = null;
-    this.targetDist = Math.max(12, Math.min(48, this.targetDist + delta * 0.02));
+    this.targetDist = Math.max(12, Math.min(52, this.targetDist + delta * 0.02));
   }
 
   focusOnLandmark(id: CityLandmarkId | null): void {
     this.focusZoomId = id;
     if (!id) {
       this.targetLook.set(-2.5, 1.0, 0.0);
-      this.targetDist = 35.0;
+      this.targetDist = 38.0;
       this.targetPitch = 0.62;
       return;
     }
     const lm = this.landmarks.find((l) => l.id === id);
     if (!lm) return;
-    this.targetLook.set(lm.x, 1.0, lm.z);
-    this.targetDist = 15.0;
+    this.targetLook.set(lm.x, 1.2, lm.z);
+    this.targetDist = 15.5;
     this.targetPitch = 0.56;
   }
 
@@ -1123,20 +1263,33 @@ export class CityHub3D {
     this.hoveredId = id;
   }
 
+  /**
+   * 3D Ray-to-Cylinder landmark picking across multiple elevations (ground to roof)
+   * so clicking on any 3D roof, tower, gantry, or ground ring hits accurately!
+   */
   pickLandmarkAt(clientX: number, clientY: number): CityLandmarkId | null {
-    const hit = this.screenToPlaneXZ(clientX, clientY, 0.5);
-    if (!hit) return null;
-    let best: { id: CityLandmarkId; dist: number } | null = null;
+    const ray = this.getRay(clientX, clientY);
+    if (!ray) return null;
+
+    let best: { id: CityLandmarkId; t: number } | null = null;
     for (const lm of this.landmarks) {
-      const d = Math.hypot(hit.x - lm.x, hit.z - lm.z);
-      if (d <= lm.hitRadius && (!best || d < best.dist)) {
-        best = { id: lm.id, dist: d };
+      // Check closest horizontal distance along the 3D ray segment within [0, lm.maxY]
+      for (const yTest of [0.5, 2.0, 3.6, 5.2]) {
+        if (yTest > lm.maxY || Math.abs(ray.dy) < 1e-5) continue;
+        const t = (yTest - ray.oy) / ray.dy;
+        if (t <= 0) continue;
+        const hx = ray.ox + ray.dx * t;
+        const hz = ray.oz + ray.dz * t;
+        const d = Math.hypot(hx - lm.x, hz - lm.z);
+        if (d <= lm.hitRadius && (!best || t < best.t)) {
+          best = { id: lm.id, t };
+        }
       }
     }
     return best ? best.id : null;
   }
 
-  private screenToPlaneXZ(clientX: number, clientY: number, planeY: number): { x: number; z: number } | null {
+  private getRay(clientX: number, clientY: number): { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
@@ -1169,11 +1322,7 @@ export class CityHub3D {
     const dy = forwardY + uy * (ndcY * halfH);
     const dz = forwardZ + rz * (ndcX * halfW) + uz * (ndcY * halfH);
 
-    if (Math.abs(dy) < 1e-5) return null;
-    const t = (planeY - this.camPos.y) / dy;
-    if (t <= 0) return null;
-
-    return { x: this.camPos.x + dx * t, z: this.camPos.z + dz * t };
+    return { ox: this.camPos.x, oy: this.camPos.y, oz: this.camPos.z, dx, dy, dz };
   }
 
   private projectWorld(px: number, py: number, pz: number): { x: number; y: number; visible: boolean } {
@@ -1242,40 +1391,16 @@ export class CityHub3D {
 
     this.view3d.camera.fov = this.camFov;
     this.view3d.camera.near = 0.3;
-    this.view3d.camera.far = 220;
+    this.view3d.camera.far = 230;
     this.view3d.camera.position.copyFrom(this.camPos);
     this.view3d.camera.lookAt(this.lookTarget);
-  }
-
-  private sampleCircuit(t: number, laneOffset: number): { x: number; z: number; yaw: number } {
-    const pts = EXACT_CIRCUIT_POINTS;
-    const n = pts.length;
-    const wrapped = ((t % 1) + 1) % 1;
-    const fIdx = wrapped * n;
-    const i0 = Math.floor(fIdx) % n;
-    const i1 = (i0 + 1) % n;
-    const frac = fIdx - Math.floor(fIdx);
-
-    const p0 = pts[i0];
-    const p1 = pts[i1];
-    const dx = p1.x - p0.x;
-    const dz = p1.z - p0.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const nx = -dz / len;
-    const nz = dx / len;
-
-    return {
-      x: p0.x + dx * frac + nx * laneOffset,
-      z: p0.z + dz * frac + nz * laneOffset,
-      yaw: Math.atan2(dx, dz),
-    };
   }
 
   private update(dt: number): void {
     this.elapsed += dt;
 
     if (!this.focusZoomId) {
-      this.targetYaw += dt * 0.028;
+      this.targetYaw += dt * 0.025;
     }
 
     this.updateCamera(dt);
@@ -1308,30 +1433,24 @@ export class CityHub3D {
 
     for (const r of this.trackRacers) {
       r.progress = (r.progress + r.speed * dt) % 1;
-      const pose = this.sampleCircuit(r.progress, r.laneOffset);
+      const pose = sampleLoop(EXACT_CIRCUIT_POINTS, r.progress, r.laneOffset);
       r.mesh.position.set(pose.x, 0.0, pose.z);
       _q.setFromAxisAngle(_yAxis, pose.yaw);
       r.mesh.quaternion.copyFrom(_q);
     }
 
-    for (const c of this.trafficCars) {
-      c.t += c.dir * c.speed * dt;
-      if (c.t > 21) c.t = -21;
-      if (c.t < -21) c.t = 21;
-      if (c.axis === 'z') {
-        c.mesh.position.set(c.lanePos, 0.05, c.t);
-        _q.setFromAxisAngle(_yAxis, c.dir > 0 ? 0 : Math.PI);
-        c.mesh.quaternion.copyFrom(_q);
-      } else {
-        c.mesh.position.set(c.t, 0.05, c.lanePos);
-        _q.setFromAxisAngle(_yAxis, c.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-        c.mesh.quaternion.copyFrom(_q);
-      }
+    for (const c of this.streetVehicles) {
+      c.progress = (c.progress + c.speed * dt + 1) % 1;
+      const pose = sampleLoop(CITY_RING_POINTS, c.progress, c.laneOffset);
+      c.mesh.position.set(pose.x, 0.06, pose.z);
+      const yaw = c.speed >= 0 ? pose.yaw : pose.yaw + Math.PI;
+      _q.setFromAxisAngle(_yAxis, yaw);
+      c.mesh.quaternion.copyFrom(_q);
     }
 
     for (const cl of this.clouds) {
       cl.mesh.position.x += cl.speed * dt;
-      if (cl.mesh.position.x > 30) cl.mesh.position.x = -34;
+      if (cl.mesh.position.x > 32) cl.mesh.position.x = -36;
     }
 
     for (const lm of this.landmarks) {
