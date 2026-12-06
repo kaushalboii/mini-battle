@@ -23,6 +23,10 @@ export interface CityTextureSet {
   signTrack: Texture;
   signBalls: Texture;
   signLighthouse: Texture;
+  glassTower: Texture;
+  helipad: Texture;
+  sandBeach: Texture;
+  courtMarkings: Texture;
 }
 
 export function createCityTextures(): CityTextureSet {
@@ -283,10 +287,85 @@ export function createCityTextures(): CityTextureSet {
       ctx.fillText(sub, w / 2, 52);
     });
 
-  const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL DAYS', 'PEN GAMES 3D');
-  const signTrack = makeSign('#0f172a', '#38bdf8', 'RACE TRACK', 'MINI BATTLE GP');
-  const signBalls = makeSign('#064e3b', '#4ade80', 'BALL GUYS', 'MERGE ARENA');
-  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LAST LIGHT', 'BEACON DEFENSE');
+  const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL', 'PEN GAMES 3D');
+  const signTrack = makeSign('#0f172a', '#38bdf8', 'CIRCUIT', 'RACING 3D');
+  const signBalls = makeSign('#064e3b', '#4ade80', 'ARENA', 'BALL GUYS');
+  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LIGHTHOUSE', 'LAST LIGHT');
+
+  // 10. Glass Skyscraper Curtain Wall (modern downtown towers)
+  const glassTower = makeCanvas(256, 512, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#1e3a5f');
+    grad.addColorStop(0.5, '#2b547e');
+    grad.addColorStop(1, '#162944');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle reflective diagonal sheen
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(0, 80);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, 120);
+    ctx.lineTo(0, 200);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mullion grid & warm lit offices
+    const cols = 6;
+    const rows = 12;
+    const cw = w / cols;
+    const rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if ((r * 7 + c * 11) % 5 === 0) {
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.42)';
+          ctx.fillRect(c * cw + 4, r * rh + 4, cw - 8, rh - 8);
+        }
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c * cw, r * rh, cw, rh);
+      }
+    }
+  });
+
+  // 11. Rooftop Helipad
+  const helipad = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 92, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(w / 2 - 44, h / 2 - 52, 18, 104);
+    ctx.fillRect(w / 2 + 26, h / 2 - 52, 18, 104);
+    ctx.fillRect(w / 2 - 44, h / 2 - 9, 88, 18);
+  });
+
+  // 12. Sandy Coastline Beach
+  const sandBeach = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#e6c994';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(180, 140, 80, 0.16)' : 'rgba(255, 248, 220, 0.2)';
+      ctx.fillRect((i * 89) % w, (i * 61) % h, 4, 4);
+    }
+  });
+
+  // 13. Schoolyard Basketball Half-Court
+  const courtMarkings = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeRect(w / 2 - 38, 12, 76, 68);
+  });
 
   return {
     brickSchool,
@@ -302,5 +381,9 @@ export function createCityTextures(): CityTextureSet {
     signTrack,
     signBalls,
     signLighthouse,
+    glassTower,
+    helipad,
+    sandBeach,
+    courtMarkings,
   };
 }
