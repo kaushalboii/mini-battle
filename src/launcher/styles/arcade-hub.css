@@ -98,6 +98,12 @@
   box-shadow: 0 12px 30px rgba(34, 197, 94, 0.45);
 }
 
+.city-pin.pin-lighthouse.active,
+.city-pin.pin-lighthouse:hover {
+  border-color: #fde047;
+  box-shadow: 0 12px 30px rgba(250, 204, 21, 0.5);
+}
+
 .city-pin-icon {
   font-size: 1.35rem;
   line-height: 1;

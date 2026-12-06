@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import RacingGame from "../../racing/components/RacingGame";
 import BallGuysGame from "../../ball-guys/components/BallGuysGame";
 import SchoolDaysGame from "../../school-days/components/SchoolDaysGame";
+import LastLightGame from "../../last-light/components/LastLightGame";
 import { GtaAudio } from "../../racing/utils/gtaAudio";
 import { CityHub3D, CityLandmarkId, LandmarkProjection } from "../engine/CityHub3D";
 import "../styles/arcade-hub.css";
@@ -33,9 +34,16 @@ const LANDMARK_META: Record<
     badgeClass: "pin-balls",
     color: "#22c55e",
   },
+  "last-light": {
+    icon: "🗼",
+    title: "Last Light · Beacon 3D",
+    subtitle: "Click Lighthouse to defend",
+    badgeClass: "pin-lighthouse",
+    color: "#fde047",
+  },
 };
 
-const ORDER: CityLandmarkId[] = ["school-days", "racing", "ball-guys"];
+const ORDER: CityLandmarkId[] = ["school-days", "racing", "ball-guys", "last-light"];
 
 export default function ArcadeHub() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,7 +60,7 @@ export default function ArcadeHub() {
     try {
       const params = new URLSearchParams(window.location.search);
       const g = params.get("game");
-      if (g === "racing" || g === "ball-guys" || g === "school-days") return g;
+      if (g === "racing" || g === "ball-guys" || g === "school-days" || g === "last-light") return g;
       return "menu";
     } catch {
       return "menu";
@@ -159,6 +167,8 @@ export default function ArcadeHub() {
         enterLandmark("racing");
       } else if (e.code === "Digit3") {
         enterLandmark("ball-guys");
+      } else if (e.code === "Digit4") {
+        enterLandmark("last-light");
       } else if (e.code === "Enter" || e.code === "Space") {
         e.preventDefault();
         enterLandmark(selectedCard);
@@ -179,6 +189,10 @@ export default function ArcadeHub() {
 
   if (activeGame === "school-days") {
     return <SchoolDaysGame onBackToHub={() => switchGameImmediate("menu")} />;
+  }
+
+  if (activeGame === "last-light") {
+    return <LastLightGame onBackToMenu={() => switchGameImmediate("menu")} />;
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -273,8 +287,8 @@ export default function ArcadeHub() {
       {/* Top Overlay Header */}
       <header className="city-topbar">
         <div className="city-brand">
-          <span className="city-logo-main">MINI BATTLE CITY</span>
-          <span className="city-logo-sub">CLICK THE SCHOOL, RACE TRACK, OR BALL ARENA TO PLAY</span>
+          <span className="city-logo-main">MINI BATTLE 3D CITY</span>
+          <span className="city-logo-sub">CLICK THE SCHOOL, RACE TRACK, BALL ARENA, OR LIGHTHOUSE TO PLAY</span>
         </div>
         <div className="arcade-hub-status-pill">
           <span className="arcade-hub-status-dot" />

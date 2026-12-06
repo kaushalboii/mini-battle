@@ -22,6 +22,7 @@ export interface CityTextureSet {
   signSchool: Texture;
   signTrack: Texture;
   signBalls: Texture;
+  signLighthouse: Texture;
 }
 
 export function createCityTextures(): CityTextureSet {
@@ -285,6 +286,7 @@ export function createCityTextures(): CityTextureSet {
   const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL DAYS', 'PEN GAMES 3D');
   const signTrack = makeSign('#0f172a', '#38bdf8', 'RACE TRACK', 'MINI BATTLE GP');
   const signBalls = makeSign('#064e3b', '#4ade80', 'BALL GUYS', 'MERGE ARENA');
+  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LAST LIGHT', 'BEACON DEFENSE');
 
   return {
     brickSchool,
@@ -299,5 +301,6 @@ export function createCityTextures(): CityTextureSet {
     signSchool,
     signTrack,
     signBalls,
+    signLighthouse,
   };
 }

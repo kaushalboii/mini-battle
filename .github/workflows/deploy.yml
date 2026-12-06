@@ -69,6 +69,7 @@ jobs:
             - **🏫 School Days – The Pen Games 3D**: Pen Fight physics, 3D spiral notebook Pen & Paper (Dots & Boxes + Tic-Tac-Toe), and Pen Cap Challenge inside `school_classroom.glb`
             - **🏁 Mini Battle Racing 3D**: 6-speed manual GT racing, drifting, jump bumps, and local multiplayer mesh
             - **🟢 Ball Guys**: Squishy physics merge puzzle with cartoon eyes and tactical abilities
+            - **🗼 Last Light 3D**: Lighthouse beam defense against 10 GLB sea creatures & the Kraken Boss
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

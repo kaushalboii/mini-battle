@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a5f"/>
+    </linearGradient>
+    <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="440" rx="18" fill="url(#sky)"/>
+  <!-- Title Header -->
+  <text x="480" y="42" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, sans-serif" font-size="26" font-weight="800" letter-spacing="3">MINI BATTLE 3D CITY — INTERACTIVE DISTRICT MAP</text>
+  <text x="480" y="66" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600">Orbit the 3D City · Click any District Landmark to Launch Directly Into Its Game</text>
+
+  <!-- Ocean Backdrop -->
+  <rect x="34" y="84" width="892" height="328" rx="16" fill="url(#ocean)" stroke="#38bdf8" stroke-opacity="0.35"/>
+
+  <!-- Harbor Island (Last Light) -->
+  <g transform="translate(115, 248)">
+    <polygon points="-20,-10 75,-10 75,10 -20,10" transform="translate(45,0)" fill="#78350f"/>
+    <circle cx="0" cy="0" r="46" fill="#334155" stroke="#fde047" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <polygon points="0,-24 65,-48 65,0" fill="url(#beam)"/>
+    <rect x="-10" y="-28" width="20" height="32" rx="3" fill="#f8fafc"/>
+    <rect x="-10" y="-16" width="20" height="10" fill="#dc2626"/>
+    <circle cx="0" cy="-31" r="7" fill="#fde047"/>
+    <text x="0" y="68" text-anchor="middle" fill="#fef08a" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">🗼 LAST LIGHT</text>
+    <text x="0" y="84" text-anchor="middle" fill="#e0f2fe" font-family="Segoe UI, sans-serif" font-size="11">Lighthouse Defense</text>
+  </g>
+
+  <!-- Main City Island -->
+  <rect x="235" y="102" width="665" height="292" rx="14" fill="#65a30d" stroke="#d9f99d" stroke-width="2"/>
+
+  <!-- Central Crossroads (X=567, Z=248) -->
+  <rect x="545" y="106" width="44" height="284" fill="#334155"/>
+  <rect x="239" y="226" width="657" height="44" fill="#334155"/>
+  <line x1="567" y1="112" x2="567" y2="384" stroke="#facc15" stroke-width="2" stroke-dasharray="10 8"/>
+  <line x1="245" y1="248" x2="890" y2="248" stroke="#facc15" stroke-width="2" stroke-dasharray="10 8"/>
+  <!-- Clock Tower Plaza -->
+  <circle cx="567" cy="248" r="30" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="556" y="237" width="22" height="22" rx="3" fill="#9a3b26"/>
+  <circle cx="567" cy="248" r="6" fill="#fefce8"/>
+
+  <!-- NW Quadrant: School Campus -->
+  <g transform="translate(390, 165)">
+    <rect x="-125" y="-50" width="250" height="100" rx="10" fill="#e2e8f0" stroke="#f59e0b" stroke-width="2.5"/>
+    <rect x="-95" y="-36" width="190" height="72" rx="6" fill="#9a3b26"/>
+    <rect x="-82" y="-26" width="164" height="52" rx="4" fill="#d97706" fill-opacity="0.35" stroke="#fef3c7" stroke-width="1.5"/>
+    <text x="0" y="-3" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800">🏫 SCHOOL DAYS</text>
+    <text x="0" y="15" text-anchor="middle" fill="#fde68a" font-family="Segoe UI, sans-serif" font-size="11">Classroom · Pen Fight · Notebook · Cap</text>
+  </g>
+
+  <!-- NE Quadrant: Downtown Skyline -->
+  <g transform="translate(742, 165)">
+    <rect x="-120" y="-48" width="240" height="96" rx="10" fill="#cbd5e1"/>
+    <rect x="-102" y="-36" width="52" height="32" rx="4" fill="#d6a87c" stroke="#475569"/>
+    <rect x="-32" y="-36" width="60" height="34" rx="4" fill="#94a3b8" stroke="#475569"/>
+    <rect x="44" y="-36" width="56" height="32" rx="4" fill="#c97b63" stroke="#475569"/>
+    <circle cx="0" cy="18" r="16" fill="#38bdf8" stroke="#64748b" stroke-width="3"/>
+    <text x="0" y="42" text-anchor="middle" fill="#1e293b" font-family="Segoe UI, sans-serif" font-size="11" font-weight="700">🏙️ DOWNTOWN SKYLINE &amp; FOUNTAIN</text>
+  </g>
+
+  <!-- SW Quadrant: Ball Guys Arena -->
+  <g transform="translate(390, 330)">
+    <circle cx="0" cy="0" r="52" fill="#e2e8f0" stroke="#22c55e" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="36" fill="#0f172a" stroke="#facc15" stroke-width="4" stroke-dasharray="8 6"/>
+    <circle cx="-12" cy="-4" r="10" fill="#10b981"/>
+    <circle cx="12" cy="6" r="9" fill="#f43f5e"/>
+    <circle cx="4" cy="-14" r="8" fill="#38bdf8"/>
+    <text x="0" y="34" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="11" font-weight="700">🟢 BALL GUYS</text>
+  </g>
+
+  <!-- SE Quadrant: Grand Prix Track -->
+  <g transform="translate(742, 330)">
+    <rect x="-112" y="-46" width="224" height="92" rx="34" fill="none" stroke="#1e293b" stroke-width="24"/>
+    <rect x="-112" y="-46" width="224" height="92" rx="34" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="10 10"/>
+    <rect x="-12" y="-56" width="24" height="22" fill="#0284c7" stroke="#f8fafc"/>
+    <circle cx="-60" cy="-46" r="5" fill="#facc15"/>
+    <circle cx="65" cy="46" r="5" fill="#ef4444"/>
+    <text x="0" y="5" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800">🏁 RACE TRACK</text>
+    <text x="0" y="21" text-anchor="middle" fill="#bae6fd" font-family="Segoe UI, sans-serif" font-size="11">Mini Battle GP</text>
+  </g>
+</svg>
