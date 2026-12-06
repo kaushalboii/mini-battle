@@ -1,7 +1,10 @@
-import { Container3D, DirectionalLight, FlatMaterial, Material3D, Mesh3D, Vector3, View3D } from '@pixi/3d';
-import { Application } from 'pixi.js';
+import { Container3D, DirectionalLight, FlatMaterial, Material3D, Mesh3D, Model3D, Quaternion, Vector3, View3D } from '@pixi/3d';
+import { Application, Assets } from 'pixi.js';
 import { rendererPreference } from '../racing/engine/getPreference';
+import { model } from '../racing/engine/manifest';
+import { buildPenCapModel, buildPenModel } from '../school-days/engine/PenModels';
 import { createBoxGeo, createCylinderGeo, createDiscGeo, setPolygonOffset } from '../school-days/engine/ProceduralGeo';
+import { CAP_SKINS, PEN_SKINS } from '../school-days/types';
 
 export type CityLandmarkId = 'school-days' | 'racing' | 'ball-guys';
 
@@ -22,7 +25,7 @@ interface LandmarkDef {
   ringMesh: Mesh3D;
 }
 
-interface TrafficCar {
+interface CityTrafficVehicle {
   mesh: Container3D;
   axis: 'x' | 'z';
   lanePos: number;
@@ -33,28 +36,64 @@ interface TrafficCar {
 
 interface TrackRacer {
   mesh: Container3D;
-  angle: number;
+  progress: number;
   speed: number;
-  radiusOffset: number;
+  laneOffset: number;
 }
 
 interface BouncingBall {
-  mesh: Mesh3D;
+  root: Container3D;
   baseY: number;
   phase: number;
   amp: number;
 }
 
-const TRACK_CENTER_X = 9.2;
-const TRACK_CENTER_Z = 2.6;
-const TRACK_RX = 6.4;
-const TRACK_RZ = 8.4;
+// Landmark centers inside the 3D City
+const SCHOOL_X = -10.5;
+const SCHOOL_Z = -7.2;
 
-const SCHOOL_X = -9.0;
-const SCHOOL_Z = -6.8;
+const TRACK_X = 10.6;
+const TRACK_Z = 2.0;
+const TRACK_SCALE = 0.44;
+const CELL_RAW = 9.99;
 
-const BALLS_X = -8.6;
-const BALLS_Z = 8.2;
+const BALLS_X = -9.6;
+const BALLS_Z = 9.4;
+
+const ORIENT_DEG: Record<number, number> = { 0: 0, 10: 180, 16: 90, 22: 270 };
+
+const _q = new Quaternion();
+const _yAxis = new Vector3(0, 1, 0);
+
+// Smooth closed loop waypoints in local unscaled track coordinates (3x3 loop centered around gx=0, gz=0)
+const MINI_CIRCUIT_CELLS: Array<[number, number, string, number]> = [
+  [1, 0, 'track-finish', 0],
+  [1, 1, 'track-corner', 22],
+  [0, 1, 'track-bump', 16],
+  [-1, 1, 'track-corner', 10],
+  [-1, 0, 'track-straight', 10],
+  [-1, -1, 'track-corner', 16],
+  [0, -1, 'track-straight', 22],
+  [1, -1, 'track-corner', 0],
+];
+
+// Smooth closed loop waypoints centered on the 3x3 track loop (center = +0.5 * CELL_RAW)
+const LOOP_CX = 0.5 * CELL_RAW;
+const LOOP_CZ = 0.5 * CELL_RAW;
+const MINI_CIRCUIT_WAYPOINTS: Array<{ x: number; z: number }> = [
+  { x: LOOP_CX + 1.0 * CELL_RAW, z: LOOP_CZ + 0.0 },
+  { x: LOOP_CX + 1.0 * CELL_RAW, z: LOOP_CZ + 0.72 * CELL_RAW },
+  { x: LOOP_CX + 0.72 * CELL_RAW, z: LOOP_CZ + 1.0 * CELL_RAW },
+  { x: LOOP_CX + 0.0, z: LOOP_CZ + 1.0 * CELL_RAW },
+  { x: LOOP_CX - 0.72 * CELL_RAW, z: LOOP_CZ + 1.0 * CELL_RAW },
+  { x: LOOP_CX - 1.0 * CELL_RAW, z: LOOP_CZ + 0.72 * CELL_RAW },
+  { x: LOOP_CX - 1.0 * CELL_RAW, z: LOOP_CZ + 0.0 },
+  { x: LOOP_CX - 1.0 * CELL_RAW, z: LOOP_CZ - 0.72 * CELL_RAW },
+  { x: LOOP_CX - 0.72 * CELL_RAW, z: LOOP_CZ - 1.0 * CELL_RAW },
+  { x: LOOP_CX + 0.0, z: LOOP_CZ - 1.0 * CELL_RAW },
+  { x: LOOP_CX + 0.72 * CELL_RAW, z: LOOP_CZ - 1.0 * CELL_RAW },
+  { x: LOOP_CX + 1.0 * CELL_RAW, z: LOOP_CZ - 0.72 * CELL_RAW },
+];
 
 export class CityHub3D {
   app: Application;
@@ -65,44 +104,53 @@ export class CityHub3D {
   private hoveredId: CityLandmarkId | null = null;
   private focusZoomId: CityLandmarkId | null = null;
 
-  // Animated city elements
+  private schoolRoot = new Container3D();
+  private trackRoot = new Container3D();
+  private trafficRoot = new Container3D();
   private pencilEmblem!: Container3D;
   private flagMesh!: Mesh3D;
-  private trafficCars: TrafficCar[] = [];
+  private clawGroup!: Container3D;
+
+  private trafficCars: CityTrafficVehicle[] = [];
   private trackRacers: TrackRacer[] = [];
   private bouncingBalls: BouncingBall[] = [];
   private clouds: Array<{ mesh: Container3D; speed: number }> = [];
 
   // Orbit camera state
-  private orbitYaw = -0.52;
+  private orbitYaw = -0.48;
   private orbitPitch = 0.62;
-  private orbitDist = 28.5;
-  private targetYaw = -0.52;
+  private orbitDist = 31.0;
+  private targetYaw = -0.48;
   private targetPitch = 0.62;
-  private targetDist = 28.5;
-  private lookTarget = new Vector3(0, 0.8, 0.4);
-  private targetLook = new Vector3(0, 0.8, 0.4);
+  private targetDist = 31.0;
+  private lookTarget = new Vector3(-0.4, 1.0, 0.5);
+  private targetLook = new Vector3(-0.4, 1.0, 0.5);
   private camPos = new Vector3();
   private camFov = 45;
   private elapsed = 0;
+  private disposed = false;
 
   private onProjections?: (items: LandmarkProjection[]) => void;
+  private onAssetsReady?: (ready: boolean, label: string) => void;
 
   private constructor(
     app: Application,
     view3d: View3D,
     canvas: HTMLCanvasElement,
     onProjections?: (items: LandmarkProjection[]) => void,
+    onAssetsReady?: (ready: boolean, label: string) => void,
   ) {
     this.app = app;
     this.view3d = view3d;
     this.canvas = canvas;
     this.onProjections = onProjections;
+    this.onAssetsReady = onAssetsReady;
   }
 
   static async create(
     canvas: HTMLCanvasElement,
     onProjections?: (items: LandmarkProjection[]) => void,
+    onAssetsReady?: (ready: boolean, label: string) => void,
   ): Promise<CityHub3D> {
     const app = new Application();
     await app.init({
@@ -125,37 +173,37 @@ export class CityHub3D {
         intensity: 1.15,
       },
       background: 0x93c5fd,
-      fog: { type: 'linear', color: 0xbfdbfe, near: 44, far: 92 },
+      fog: { type: 'linear', color: 0xbfdbfe, near: 50, far: 105 },
     });
     app.stage.addChild(view3d);
 
     const sun = new DirectionalLight({
       color: 0xfff3d6,
-      intensity: 2.3,
+      intensity: 2.35,
       castShadow: true,
       shadow: {
         bias: 0.0007,
         normalBias: 0.04,
-        maxDistance: 46,
+        maxDistance: 50,
         cascades: 2,
         lambda: 0.6,
       },
     });
-    sun.position.set(18, 24, -14);
+    sun.position.set(20, 26, -14);
     sun.lookAt({ x: 0, y: 0, z: 0 });
     view3d.root.addChild(sun);
 
     const fill = new DirectionalLight({
       color: 0xbae6fd,
-      intensity: 0.8,
+      intensity: 0.85,
       castShadow: false,
     });
-    fill.position.set(-16, 14, 16);
+    fill.position.set(-18, 16, 18);
     fill.lookAt({ x: 0, y: 0, z: 0 });
     view3d.root.addChild(fill);
 
-    const city = new CityHub3D(app, view3d, canvas, onProjections);
-    city.buildWorld();
+    const city = new CityHub3D(app, view3d, canvas, onProjections, onAssetsReady);
+    city.buildCityBase();
     city.updateCamera(1);
 
     app.ticker.add(() => {
@@ -163,15 +211,18 @@ export class CityHub3D {
       city.update(dt);
     });
 
+    // Stream the real game .glb models (school_classroom.glb + Kenney racing track & vehicles)
+    void city.loadRealGameDistricts();
+
     return city;
   }
 
-  private buildWorld(): void {
+  private buildCityBase(): void {
     const root = this.view3d.root;
 
-    // 1. Ground island + river/water border
+    // Island base + water
     const ocean = new Mesh3D({
-      geometry: createBoxGeo(140, 0.4, 140),
+      geometry: createBoxGeo(160, 0.4, 160),
       material: new Material3D({ baseColor: 0x38bdf8, metallic: 0.1, roughness: 0.2 }),
       receiveShadow: true,
     });
@@ -179,68 +230,255 @@ export class CityHub3D {
     root.addChild(ocean);
 
     const grass = new Mesh3D({
-      geometry: createBoxGeo(42, 0.5, 42),
+      geometry: createBoxGeo(48, 0.5, 46),
       material: new Material3D({ baseColor: 0x65a30d, metallic: 0.0, roughness: 0.92 }),
       receiveShadow: true,
     });
     grass.position.set(0, -0.25, 0);
     root.addChild(grass);
 
-    // Concrete city base blocks
-    const sidewalkMat = new Material3D({ baseColor: 0xcbd5e1, metallic: 0.0, roughness: 0.85 });
+    // City street grid
+    const sidewalkMat = new Material3D({ baseColor: 0xe2e8f0, metallic: 0.0, roughness: 0.85 });
     const asphaltMat = new Material3D({ baseColor: 0x334155, metallic: 0.05, roughness: 0.8 });
 
-    // Main avenues: North-South & East-West
-    const roadNS = new Mesh3D({ geometry: createBoxGeo(2.6, 0.05, 40), material: asphaltMat, receiveShadow: true });
-    roadNS.position.set(-1.5, 0.025, 0);
+    const roadNS = new Mesh3D({ geometry: createBoxGeo(2.8, 0.05, 44), material: asphaltMat, receiveShadow: true });
+    roadNS.position.set(-2.2, 0.025, 0);
     root.addChild(roadNS);
 
-    const roadEW = new Mesh3D({ geometry: createBoxGeo(40, 0.05, 2.6), material: asphaltMat, receiveShadow: true });
-    roadEW.position.set(0, 0.025, 1.0);
+    const roadEW = new Mesh3D({ geometry: createBoxGeo(46, 0.05, 2.8), material: asphaltMat, receiveShadow: true });
+    roadEW.position.set(0, 0.025, 1.4);
     root.addChild(roadEW);
 
-    const roadWestLoop = new Mesh3D({ geometry: createBoxGeo(2.0, 0.05, 28), material: asphaltMat, receiveShadow: true });
-    roadWestLoop.position.set(-15.5, 0.025, 0);
-    root.addChild(roadWestLoop);
+    const roadWest = new Mesh3D({ geometry: createBoxGeo(2.2, 0.05, 32), material: asphaltMat, receiveShadow: true });
+    roadWest.position.set(-18.2, 0.025, 0.5);
+    root.addChild(roadWest);
 
-    const roadNorth = new Mesh3D({ geometry: createBoxGeo(26, 0.05, 2.0), material: asphaltMat, receiveShadow: true });
-    roadNorth.position.set(-4, 0.025, -13.5);
+    const roadNorth = new Mesh3D({ geometry: createBoxGeo(32, 0.05, 2.2), material: asphaltMat, receiveShadow: true });
+    roadNorth.position.set(-4, 0.025, -14.8);
     root.addChild(roadNorth);
 
-    // Dashed lane markings along avenues
+    // Road lane stripes
     const stripeMat = new FlatMaterial({ baseColor: [0.98, 0.85, 0.3, 0.9] });
     setPolygonOffset(stripeMat, -2);
-    for (let z = -18; z <= 18; z += 2.2) {
+    for (let z = -20; z <= 20; z += 2.3) {
       const s = new Mesh3D({ geometry: createBoxGeo(0.14, 0.01, 1.0), material: stripeMat });
-      s.position.set(-1.5, 0.056, z);
+      s.position.set(-2.2, 0.056, z);
       root.addChild(s);
     }
-    for (let x = -18; x <= 18; x += 2.2) {
+    for (let x = -21; x <= 21; x += 2.3) {
       const s = new Mesh3D({ geometry: createBoxGeo(1.0, 0.01, 0.14), material: stripeMat });
-      s.position.set(x, 0.056, 1.0);
+      s.position.set(x, 0.056, 1.4);
       root.addChild(s);
     }
 
-    // Central Town Plaza & Clock Tower
-    const plaza = new Mesh3D({ geometry: createCylinderGeo(3.1, 3.2, 0.12, 24, 'y', true), material: sidewalkMat, receiveShadow: true });
-    plaza.position.set(-1.5, 0.06, 1.0);
+    // Central Town Plaza + Clock Tower
+    const plaza = new Mesh3D({ geometry: createCylinderGeo(3.2, 3.3, 0.12, 24, 'y', true), material: sidewalkMat, receiveShadow: true });
+    plaza.position.set(-2.2, 0.06, 1.4);
     root.addChild(plaza);
-    this.buildClockTower(-1.5, 1.0);
+    this.buildClockTower(-2.2, 1.4);
 
-    // 2. LANDMARK 1: SCHOOL CAMPUS -> School Days 3D
-    this.buildSchoolCampus(SCHOOL_X, SCHOOL_Z);
+    // District 1: School Campus base + courtyard (real school_classroom.glb mounts inside schoolRoot)
+    this.buildSchoolCourtyard(SCHOOL_X, SCHOOL_Z);
+    root.addChild(this.schoolRoot);
 
-    // 3. LANDMARK 2: GRAND PRIX TRACK -> Mini Battle Racing
-    this.buildRaceTrackDistrict(TRACK_CENTER_X, TRACK_CENTER_Z);
+    // District 2: Racing Circuit container (centered on TRACK_X, TRACK_Z)
+    this.trackRoot.position.set(
+      TRACK_X - LOOP_CX * TRACK_SCALE,
+      0.04,
+      TRACK_Z - LOOP_CZ * TRACK_SCALE,
+    );
+    this.trackRoot.scale.set(TRACK_SCALE, TRACK_SCALE, TRACK_SCALE);
+    root.addChild(this.trackRoot);
+    const trackRing = this.createSelectionRing(TRACK_X, TRACK_Z, 9.6, [0.22, 0.74, 0.98, 0.85]);
+    this.landmarks.push({
+      id: 'racing',
+      x: TRACK_X,
+      z: TRACK_Z,
+      labelY: 3.4,
+      hitRadius: 9.6,
+      ringMesh: trackRing,
+    });
 
-    // 4. LANDMARK 3: BALL GUYS PAVILION -> Ball Guys
-    this.buildBallGuysPavilion(BALLS_X, BALLS_Z);
+    // District 3: Authentic Ball Guys Jar + Claw + Cartoon-Eyed Balls
+    this.buildBallGuysArena(BALLS_X, BALLS_Z);
 
-    // 5. City Skyline Buildings, Houses, Trees, Streetlights & Clouds
+    // Surrounding detailed city skyline, streetlights, trees, clouds
     this.buildCitySkyline();
     this.buildCityTrees();
-    this.buildTrafficCars();
     this.buildClouds();
+    root.addChild(this.trafficRoot);
+  }
+
+  private async loadRealGameDistricts(): Promise<void> {
+    this.onAssetsReady?.(false, 'Loading classroom & racing arena...');
+
+    // 1. Load real school_classroom.glb into the School Campus
+    try {
+      const classroomGltf = await Assets.load('./school_classroom.glb');
+      if (this.disposed) return;
+
+      const classroom = new Model3D({
+        source: classroomGltf,
+        castShadow: true,
+        receiveShadow: true,
+      });
+      // Hide ceiling & hanging lamps so the classroom interior & desks are clearly visible from the city!
+      const hideNames = [
+        'Plane',
+        'Lamp', 'Lamp.001', 'Lamp.002', 'Lamp.003',
+        'Top.001', 'Top.002', 'Top.003', 'Top.004',
+        'book-1.005', 'book-2.005', 'notebook.005', 'Pencil.005',
+      ];
+      for (const name of hideNames) {
+        const node = classroom.getChildByLabel(name, true) as { visible?: boolean } | null | undefined;
+        if (node) node.visible = false;
+      }
+
+      // Classroom spans X:[-4.11..12.26] (center 4.08), Z:[-12.52..4.30] (center -4.11)
+      const scale = 0.56;
+      classroom.scale.set(scale, scale, scale);
+      classroom.position.set(SCHOOL_X - 4.08 * scale, 0.1, SCHOOL_Z + 4.11 * scale);
+      this.schoolRoot.addChild(classroom);
+
+      // Add scaled-up showcase 3D pens & pen cap on Desk.005 inside the real classroom!
+      const deskWorldX = SCHOOL_X + (3.07 - 4.08) * scale;
+      const deskWorldY = 0.1 + 1.19 * scale;
+      const deskWorldZ = SCHOOL_Z + (-3.78 + 4.11) * scale;
+
+      const pen1 = buildPenModel(PEN_SKINS[0]);
+      pen1.scale.set(1.8, 1.8, 1.8);
+      pen1.position.set(deskWorldX - 0.18, deskWorldY + 0.025, deskWorldZ + 0.05);
+      pen1.rotation.set(0, 0.55, 0);
+      this.schoolRoot.addChild(pen1);
+
+      const pen2 = buildPenModel(PEN_SKINS[2]);
+      pen2.scale.set(1.8, 1.8, 1.8);
+      pen2.position.set(deskWorldX + 0.18, deskWorldY + 0.025, deskWorldZ - 0.05);
+      pen2.rotation.set(0, -0.75, 0);
+      this.schoolRoot.addChild(pen2);
+
+      const cap = buildPenCapModel(CAP_SKINS[1]);
+      cap.scale.set(1.8, 1.8, 1.8);
+      cap.position.set(deskWorldX + 0.02, deskWorldY + 0.03, deskWorldZ + 0.15);
+      this.schoolRoot.addChild(cap);
+    } catch {
+      // Fallback courtyard already stands if GLB fails
+    }
+
+    // 2. Load real Kenney Racing .glb track pieces & GT trucks
+    const keys = [
+      'track-finish',
+      'track-straight',
+      'track-corner',
+      'track-bump',
+      'decoration-tents',
+      'decoration-forest',
+      'vehicle-truck-yellow',
+      'vehicle-truck-red',
+      'vehicle-truck-green',
+      'vehicle-truck-purple',
+    ] as const;
+
+    try {
+      const loaded = await Promise.all(keys.map((k) => Assets.load(model(`racing.${k}`)).catch(() => null)));
+      if (this.disposed) return;
+
+      const sources: Record<string, unknown> = {};
+      keys.forEach((k, i) => {
+        if (loaded[i]) sources[k] = loaded[i];
+      });
+
+      for (const [gx, gz, key, orient] of MINI_CIRCUIT_CELLS) {
+        const px = (gx + 0.5) * CELL_RAW;
+        const pz = (gz + 0.5) * CELL_RAW;
+        const yaw = ((ORIENT_DEG[orient] ?? 0) * Math.PI) / 180;
+
+        if (key === 'track-bump') {
+          if (sources['track-straight']) {
+            this.placeKenneyPiece(sources['track-straight'], this.trackRoot, px, 0.5, pz, yaw);
+          }
+          if (sources['track-bump']) {
+            const bump = this.placeKenneyPiece(sources['track-bump'], this.trackRoot, px, 0.5, pz, yaw);
+            bump.scale.set(2.0, 0.55, 0.85);
+          }
+        } else if (sources[key]) {
+          this.placeKenneyPiece(sources[key], this.trackRoot, px, 0.5, pz, yaw);
+        }
+      }
+
+      // Center infield tents & outer forest decorations
+      if (sources['decoration-tents']) {
+        this.placeKenneyPiece(sources['decoration-tents'], this.trackRoot, 0.5 * CELL_RAW, 0.5, 0.5 * CELL_RAW, 0);
+      }
+      if (sources['decoration-forest']) {
+        for (const [gx, gz] of [[-2, 0], [2, 1], [0, 2], [0, -2]]) {
+          this.placeKenneyPiece(sources['decoration-forest'], this.trackRoot, (gx + 0.5) * CELL_RAW, 0.5, (gz + 0.5) * CELL_RAW, 0);
+        }
+      }
+
+      // Real Kenney GT Racing Trucks zooming around the circuit!
+      const racerKeys = ['vehicle-truck-yellow', 'vehicle-truck-red', 'vehicle-truck-purple'];
+      racerKeys.forEach((rk, idx) => {
+        if (!sources[rk]) return;
+        const truck = new Model3D({ source: sources[rk] as any, castShadow: true, receiveShadow: true });
+        truck.scale.set(0.55, 0.55, 0.55);
+        this.trackRoot.addChild(truck);
+        this.trackRacers.push({
+          mesh: truck,
+          progress: idx / racerKeys.length,
+          speed: 0.14 + idx * 0.025,
+          laneOffset: (idx - 1) * 1.1,
+        });
+      });
+
+      // Real Kenney Trucks cruising the city streets too!
+      const streetSpecs: Array<{ key: string; axis: 'x' | 'z'; lanePos: number; t: number; speed: number; dir: 1 | -1 }> = [
+        { key: 'vehicle-truck-green', axis: 'z', lanePos: -1.55, t: -14, speed: 3.8, dir: 1 },
+        { key: 'vehicle-truck-red', axis: 'z', lanePos: -2.85, t: 11, speed: 3.4, dir: -1 },
+        { key: 'vehicle-truck-yellow', axis: 'x', lanePos: 2.05, t: -16, speed: 4.1, dir: 1 },
+        { key: 'vehicle-truck-purple', axis: 'x', lanePos: 0.75, t: 14, speed: 3.6, dir: -1 },
+      ];
+      for (const s of streetSpecs) {
+        if (!sources[s.key]) continue;
+        const car = new Model3D({ source: sources[s.key] as any, castShadow: true });
+        car.scale.set(0.32, 0.32, 0.32);
+        this.trafficRoot.addChild(car);
+        this.trafficCars.push({
+          mesh: car,
+          axis: s.axis,
+          lanePos: s.lanePos,
+          t: s.t,
+          speed: s.speed,
+          dir: s.dir,
+        });
+      }
+    } catch {
+      // Ignore network hiccup for optional CDN track preview
+    }
+
+    if (!this.disposed) {
+      this.onAssetsReady?.(true, 'City ready!');
+    }
+  }
+
+  private placeKenneyPiece(
+    source: unknown,
+    parent: Container3D,
+    x: number,
+    y: number,
+    z: number,
+    yawRad: number,
+  ): Model3D {
+    const m = new Model3D({
+      source: source as any,
+      castShadow: true,
+      receiveShadow: true,
+    });
+    m.position.set(x, y, z);
+    _q.setFromAxisAngle(_yAxis, yawRad);
+    m.quaternion.copyFrom(_q);
+    parent.addChild(m);
+    return m;
   }
 
   private buildClockTower(x: number, z: number): void {
@@ -251,20 +489,20 @@ export class CityHub3D {
     const roofMat = new Material3D({ baseColor: 0x0f766e, metallic: 0.15, roughness: 0.45 });
     const clockMat = new Material3D({ baseColor: 0xfef9c3, metallic: 0.0, roughness: 0.35 });
 
-    const base = new Mesh3D({ geometry: createBoxGeo(1.4, 0.6, 1.4), material: stoneMat, castShadow: true, receiveShadow: true });
+    const base = new Mesh3D({ geometry: createBoxGeo(1.5, 0.6, 1.5), material: stoneMat, castShadow: true, receiveShadow: true });
     base.position.y = 0.3;
     group.addChild(base);
 
-    const shaft = new Mesh3D({ geometry: createBoxGeo(0.95, 2.8, 0.95), material: stoneMat, castShadow: true });
-    shaft.position.y = 2.0;
+    const shaft = new Mesh3D({ geometry: createBoxGeo(1.0, 2.9, 1.0), material: stoneMat, castShadow: true });
+    shaft.position.y = 2.05;
     group.addChild(shaft);
 
-    const dial = new Mesh3D({ geometry: createCylinderGeo(0.32, 0.32, 1.02, 16, 'z', true), material: clockMat });
-    dial.position.y = 2.9;
+    const dial = new Mesh3D({ geometry: createCylinderGeo(0.34, 0.34, 1.08, 16, 'z', true), material: clockMat });
+    dial.position.y = 2.95;
     group.addChild(dial);
 
-    const spire = new Mesh3D({ geometry: createCylinderGeo(0.02, 0.75, 1.3, 4, 'y', true, true), material: roofMat, castShadow: true });
-    spire.position.y = 4.05;
+    const spire = new Mesh3D({ geometry: createCylinderGeo(0.02, 0.8, 1.35, 4, 'y', true, true), material: roofMat, castShadow: true });
+    spire.position.y = 4.15;
     spire.rotation.set(0, Math.PI * 0.25, 0);
     group.addChild(spire);
 
@@ -275,7 +513,7 @@ export class CityHub3D {
     const mat = new FlatMaterial({ baseColor: color, alphaMode: 'blend', doubleSided: true });
     setPolygonOffset(mat, -3);
     const ring = new Mesh3D({
-      geometry: createDiscGeo(radius * 0.88, radius, 44),
+      geometry: createDiscGeo(radius * 0.9, radius, 48),
       material: mat,
       castShadow: false,
     });
@@ -284,90 +522,45 @@ export class CityHub3D {
     return ring;
   }
 
-  private buildSchoolCampus(cx: number, cz: number): void {
+  private buildSchoolCourtyard(cx: number, cz: number): void {
     const group = new Container3D();
     group.position.set(cx, 0, cz);
 
-    // Courtyard pavement
+    // Courtyard pavement around the classroom
     const yard = new Mesh3D({
-      geometry: createBoxGeo(9.6, 0.1, 8.6),
+      geometry: createBoxGeo(11.4, 0.1, 11.4),
       material: new Material3D({ baseColor: 0xe2e8f0, metallic: 0.0, roughness: 0.85 }),
       receiveShadow: true,
     });
     yard.position.y = 0.05;
     group.addChild(yard);
 
+    // Brick campus border posts & front steps
     const brickMat = new Material3D({ baseColor: 0xb45309, metallic: 0.0, roughness: 0.78 });
-    const trimMat = new Material3D({ baseColor: 0xfef3c7, metallic: 0.05, roughness: 0.55 });
-    const roofMat = new Material3D({ baseColor: 0x7f1d1d, metallic: 0.1, roughness: 0.65 });
-    const winMat = new Material3D({ baseColor: 0xbae6fd, metallic: 0.35, roughness: 0.15 });
+    const frontGateL = new Mesh3D({ geometry: createBoxGeo(0.6, 1.6, 0.6), material: brickMat, castShadow: true });
+    frontGateL.position.set(-1.8, 0.8, 5.4);
+    const frontGateR = new Mesh3D({ geometry: createBoxGeo(0.6, 1.6, 0.6), material: brickMat, castShadow: true });
+    frontGateR.position.set(1.8, 0.8, 5.4);
+    group.addChild(frontGateL);
+    group.addChild(frontGateR);
 
-    // Main 2-story school building
-    const mainHall = new Mesh3D({ geometry: createBoxGeo(6.4, 2.7, 3.4), material: brickMat, castShadow: true, receiveShadow: true });
-    mainHall.position.set(0, 1.45, -1.3);
-    group.addChild(mainHall);
-
-    // Left & right classroom wings
-    for (const side of [-1, 1]) {
-      const wing = new Mesh3D({ geometry: createBoxGeo(2.0, 2.1, 4.2), material: brickMat, castShadow: true, receiveShadow: true });
-      wing.position.set(side * 3.4, 1.15, -0.4);
-      group.addChild(wing);
-
-      const wingRoof = new Mesh3D({ geometry: createBoxGeo(2.2, 0.35, 4.4), material: roofMat, castShadow: true });
-      wingRoof.position.set(side * 3.4, 2.35, -0.4);
-      group.addChild(wingRoof);
-    }
-
-    // Sloped roof & clock pediment
-    const roof = new Mesh3D({ geometry: createBoxGeo(6.7, 0.45, 3.7), material: roofMat, castShadow: true });
-    roof.position.set(0, 3.0, -1.3);
-    group.addChild(roof);
-
-    const portico = new Mesh3D({ geometry: createBoxGeo(2.1, 2.2, 1.1), material: trimMat, castShadow: true });
-    portico.position.set(0, 1.2, 0.65);
-    group.addChild(portico);
-
-    const door = new Mesh3D({
-      geometry: createBoxGeo(1.0, 1.4, 0.12),
-      material: new Material3D({ baseColor: 0x451a03, metallic: 0.1, roughness: 0.6 }),
-    });
-    door.position.set(0, 0.8, 1.21);
-    group.addChild(door);
-
-    // Classroom windows across front facade
-    for (const wx of [-2.2, -1.4, 1.4, 2.2]) {
-      for (const wy of [1.0, 2.1]) {
-        const win = new Mesh3D({ geometry: createBoxGeo(0.55, 0.6, 0.08), material: winMat });
-        win.position.set(wx, wy, 0.42);
-        group.addChild(win);
-      }
-    }
-
-    // Flagpole in school courtyard
+    // Flagpole in school yard
     const pole = new Mesh3D({
-      geometry: createCylinderGeo(0.05, 0.07, 3.4, 10, 'y', true),
+      geometry: createCylinderGeo(0.06, 0.08, 3.8, 10, 'y', true),
       material: new Material3D({ baseColor: 0xe2e8f0, metallic: 0.7, roughness: 0.25 }),
       castShadow: true,
     });
-    pole.position.set(-2.3, 1.75, 2.3);
+    pole.position.set(-4.6, 1.9, 4.7);
     group.addChild(pole);
 
     this.flagMesh = new Mesh3D({
-      geometry: createBoxGeo(0.95, 0.52, 0.04),
+      geometry: createBoxGeo(1.05, 0.56, 0.05),
       material: new Material3D({ baseColor: 0xf59e0b, metallic: 0.0, roughness: 0.7 }),
     });
-    this.flagMesh.position.set(-1.82, 3.1, 2.3);
+    this.flagMesh.position.set(-4.05, 3.45, 4.7);
     group.addChild(this.flagMesh);
 
-    // School yard wooden benches
-    const woodMat = new Material3D({ baseColor: 0x92400e, metallic: 0.0, roughness: 0.8 });
-    for (const bx of [1.9, 3.1]) {
-      const bench = new Mesh3D({ geometry: createBoxGeo(0.85, 0.36, 0.48), material: woodMat, castShadow: true });
-      bench.position.set(bx, 0.28, 2.4);
-      group.addChild(bench);
-    }
-
-    // Giant floating 3D Pencil emblem spinning gently above the school!
+    // Floating 3D Pencil emblem spinning gently above the open classroom
     this.pencilEmblem = new Container3D();
     const yellowShaft = new Mesh3D({
       geometry: createCylinderGeo(0.24, 0.24, 2.2, 6, 'z', true, true),
@@ -387,248 +580,157 @@ export class CityHub3D {
     this.pencilEmblem.addChild(yellowShaft);
     this.pencilEmblem.addChild(cone);
     this.pencilEmblem.addChild(eraser);
-    this.pencilEmblem.position.set(0, 4.4, -0.4);
+    this.pencilEmblem.position.set(0, 4.4, 0);
     this.pencilEmblem.rotation.set(0.35, 0.5, 0.2);
     group.addChild(this.pencilEmblem);
 
     this.view3d.root.addChild(group);
 
-    const ring = this.createSelectionRing(cx, cz, 5.4, [0.98, 0.76, 0.14, 0.85]);
+    const ring = this.createSelectionRing(cx, cz, 6.4, [0.98, 0.76, 0.14, 0.85]);
     this.landmarks.push({
       id: 'school-days',
       x: cx,
       z: cz,
-      labelY: 4.9,
-      hitRadius: 5.5,
+      labelY: 5.0,
+      hitRadius: 6.4,
       ringMesh: ring,
     });
   }
 
-  private buildRaceTrackDistrict(cx: number, cz: number): void {
-    const group = new Container3D();
-    group.position.set(cx, 0, cz);
-
-    // Stadium infield pad
-    const infield = new Mesh3D({
-      geometry: createCylinderGeo(7.5, 7.6, 0.08, 36, 'y', true),
-      material: new Material3D({ baseColor: 0x4d7c0f, metallic: 0.0, roughness: 0.9 }),
-      receiveShadow: true,
-    });
-    infield.scale.set(1.0, 1.0, TRACK_RZ / TRACK_RX);
-    infield.position.y = 0.04;
-    group.addChild(infield);
-
-    // Oval Asphalt Track Segments
-    const roadMat = new Material3D({ baseColor: 0x1e293b, metallic: 0.05, roughness: 0.75 });
-    const curbRedMat = new Material3D({ baseColor: 0xef4444, metallic: 0.0, roughness: 0.65 });
-    const curbWhiteMat = new Material3D({ baseColor: 0xf8fafc, metallic: 0.0, roughness: 0.65 });
-    const segs = 36;
-    for (let i = 0; i < segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      const px = Math.cos(a) * TRACK_RX;
-      const pz = Math.sin(a) * TRACK_RZ;
-      const tx = -Math.sin(a) * TRACK_RX;
-      const tz = Math.cos(a) * TRACK_RZ;
-      const yaw = Math.atan2(tx, tz);
-
-      const seg = new Mesh3D({ geometry: createBoxGeo(2.3, 0.1, 1.75), material: roadMat, receiveShadow: true });
-      seg.position.set(px, 0.06, pz);
-      seg.rotation.set(0, yaw, 0);
-      group.addChild(seg);
-
-      // Outer curb alternating red/white
-      const outerX = Math.cos(a) * (TRACK_RX + 1.22);
-      const outerZ = Math.sin(a) * (TRACK_RZ + 1.22);
-      const curb = new Mesh3D({
-        geometry: createBoxGeo(0.28, 0.14, 1.5),
-        material: i % 2 === 0 ? curbRedMat : curbWhiteMat,
-      });
-      curb.position.set(outerX, 0.08, outerZ);
-      curb.rotation.set(0, yaw, 0);
-      group.addChild(curb);
-    }
-
-    // Start / Finish Checkered Gantry Arch
-    const gantryX = -TRACK_RX;
-    const gantryZ = 0;
-    const pillarMat = new Material3D({ baseColor: 0xe2e8f0, metallic: 0.5, roughness: 0.35 });
-    for (const side of [-1.35, 1.35]) {
-      const post = new Mesh3D({ geometry: createBoxGeo(0.24, 2.2, 0.24), material: pillarMat, castShadow: true });
-      post.position.set(gantryX + side, 1.1, gantryZ);
-      group.addChild(post);
-    }
-    const banner = new Mesh3D({
-      geometry: createBoxGeo(3.1, 0.62, 0.35),
-      material: new Material3D({ baseColor: 0x0284c7, metallic: 0.2, roughness: 0.35 }),
-      castShadow: true,
-    });
-    banner.position.set(gantryX, 2.35, gantryZ);
-    group.addChild(banner);
-
-    // Pit-lane Garage & Grandstand
-    const stand = new Mesh3D({
-      geometry: createBoxGeo(1.8, 1.6, 5.2),
-      material: new Material3D({ baseColor: 0x475569, metallic: 0.1, roughness: 0.7 }),
-      castShadow: true,
-    });
-    stand.position.set(TRACK_RX + 2.8, 0.8, 0);
-    group.addChild(stand);
-
-    const canopy = new Mesh3D({
-      geometry: createBoxGeo(2.4, 0.22, 5.5),
-      material: new Material3D({ baseColor: 0xdc2626, metallic: 0.15, roughness: 0.5 }),
-      castShadow: true,
-    });
-    canopy.position.set(TRACK_RX + 2.6, 2.0, 0);
-    group.addChild(canopy);
-
-    // Pit Garage inside infield
-    const garage = new Mesh3D({
-      geometry: createBoxGeo(3.2, 1.2, 2.4),
-      material: new Material3D({ baseColor: 0xf8fafc, metallic: 0.1, roughness: 0.5 }),
-      castShadow: true,
-    });
-    garage.position.set(0, 0.65, -2.5);
-    group.addChild(garage);
-
-    // Two animated miniature GT race cars circling the track!
-    const racerColors = [0xef4444, 0xfacc15];
-    racerColors.forEach((col, idx) => {
-      const car = this.buildMiniCar(col);
-      group.addChild(car);
-      this.trackRacers.push({
-        mesh: car,
-        angle: idx * Math.PI,
-        speed: 0.95 + idx * 0.18,
-        radiusOffset: idx === 0 ? -0.38 : 0.38,
-      });
-    });
-
-    this.view3d.root.addChild(group);
-
-    const ring = this.createSelectionRing(cx, cz, 8.8, [0.22, 0.74, 0.98, 0.82]);
-    this.landmarks.push({
-      id: 'racing',
-      x: cx,
-      z: cz,
-      labelY: 3.4,
-      hitRadius: 8.8,
-      ringMesh: ring,
-    });
-  }
-
-  private buildBallGuysPavilion(cx: number, cz: number): void {
+  private buildBallGuysArena(cx: number, cz: number): void {
     const group = new Container3D();
     group.position.set(cx, 0, cz);
 
     const deck = new Mesh3D({
-      geometry: createCylinderGeo(4.4, 4.6, 0.14, 28, 'y', true),
-      material: new Material3D({ baseColor: 0xfef3c7, metallic: 0.0, roughness: 0.8 }),
+      geometry: createCylinderGeo(4.8, 5.0, 0.14, 28, 'y', true),
+      material: new Material3D({ baseColor: 0xf8fafc, metallic: 0.0, roughness: 0.8 }),
       receiveShadow: true,
     });
     deck.position.y = 0.07;
     group.addChild(deck);
 
-    // Central Arcade Jar / Arena Base
-    const base = new Mesh3D({
-      geometry: createCylinderGeo(2.4, 2.6, 0.55, 24, 'y', true),
-      material: new Material3D({ baseColor: 0x059669, metallic: 0.15, roughness: 0.4 }),
+    // Ball Guys Hazard-Rim Jar Base
+    const jarBase = new Mesh3D({
+      geometry: createCylinderGeo(2.9, 3.1, 0.5, 28, 'y', true),
+      material: new Material3D({ baseColor: 0x0f172a, metallic: 0.2, roughness: 0.4 }),
       castShadow: true,
     });
-    base.position.y = 0.4;
-    group.addChild(base);
+    jarBase.position.y = 0.35;
+    group.addChild(jarBase);
 
-    // 4 Colorful Pillars & Marquee Canopy
-    const pillarColors = [0xf43f5e, 0x3b82f6, 0xfacc15, 0xa855f7];
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-      const p = new Mesh3D({
-        geometry: createCylinderGeo(0.18, 0.18, 2.7, 12, 'y', true),
-        material: new Material3D({ baseColor: pillarColors[i], metallic: 0.15, roughness: 0.35 }),
-        castShadow: true,
+    // Translucent-style Jar Walls (vertical glass ribs + hazard yellow rim!)
+    const rimYellow = new Material3D({ baseColor: 0xfacc15, metallic: 0.1, roughness: 0.35 });
+    const rimDark = new Material3D({ baseColor: 0x0f172a, metallic: 0.1, roughness: 0.45 });
+    const segs = 16;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const hx = Math.cos(a) * 2.85;
+      const hz = Math.sin(a) * 2.85;
+      const hazardSeg = new Mesh3D({
+        geometry: createBoxGeo(1.05, 0.24, 0.22),
+        material: i % 2 === 0 ? rimYellow : rimDark,
       });
-      p.position.set(Math.cos(a) * 2.5, 1.45, Math.sin(a) * 2.5);
-      group.addChild(p);
+      hazardSeg.position.set(hx, 2.55, hz);
+      hazardSeg.rotation.set(0, -a + Math.PI * 0.5, 0);
+      group.addChild(hazardSeg);
     }
 
-    const dome = new Mesh3D({
-      geometry: createCylinderGeo(0.6, 3.0, 1.15, 24, 'y', true),
-      material: new Material3D({ baseColor: 0x10b981, metallic: 0.2, roughness: 0.35 }),
-      castShadow: true,
-    });
-    dome.position.y = 3.2;
-    group.addChild(dome);
+    // Mechanical Claw Gantry above the Jar
+    const gantryMat = new Material3D({ baseColor: 0x64748b, metallic: 0.75, roughness: 0.3 });
+    for (const sx of [-3.4, 3.4]) {
+      const post = new Mesh3D({ geometry: createCylinderGeo(0.14, 0.16, 4.2, 10, 'y', true), material: gantryMat, castShadow: true });
+      post.position.set(sx, 2.1, 0);
+      group.addChild(post);
+    }
+    const crossBar = new Mesh3D({ geometry: createBoxGeo(7.2, 0.22, 0.26), material: gantryMat, castShadow: true });
+    crossBar.position.set(0, 4.25, 0);
+    group.addChild(crossBar);
 
-    // Bouncing colorful Ball Guys inside the pavilion!
+    this.clawGroup = new Container3D();
+    const clawHead = new Mesh3D({ geometry: createCylinderGeo(0.28, 0.34, 0.45, 12, 'y', true), material: rimYellow, castShadow: true });
+    this.clawGroup.addChild(clawHead);
+    for (const prongAngle of [0, 2.1, 4.2]) {
+      const prong = new Mesh3D({ geometry: createBoxGeo(0.1, 0.55, 0.1), material: gantryMat });
+      prong.position.set(Math.cos(prongAngle) * 0.34, -0.35, Math.sin(prongAngle) * 0.34);
+      this.clawGroup.addChild(prong);
+    }
+    this.clawGroup.position.set(0, 3.65, 0);
+    group.addChild(this.clawGroup);
+
+    // Living Squishy Ball Guys with Cartoon Eyes inside the Jar!
     const ballDefs = [
-      { x: 0, z: 0, r: 0.72, color: 0x22c55e, phase: 0 },
-      { x: -1.1, z: 0.7, r: 0.5, color: 0xf43f5e, phase: 1.5 },
-      { x: 1.0, z: -0.6, r: 0.56, color: 0xf97316, phase: 3.1 },
-      { x: 0.6, z: 1.1, r: 0.45, color: 0x38bdf8, phase: 4.4 },
+      { x: 0, z: 0, r: 0.82, color: 0x10b981, phase: 0 },
+      { x: -1.3, z: 0.85, r: 0.58, color: 0xf43f5e, phase: 1.5 },
+      { x: 1.25, z: -0.75, r: 0.64, color: 0xf97316, phase: 3.1 },
+      { x: 0.75, z: 1.35, r: 0.52, color: 0x38bdf8, phase: 4.4 },
+      { x: -0.9, z: -1.25, r: 0.55, color: 0xa855f7, phase: 2.2 },
     ];
+    const whiteMat = new Material3D({ baseColor: 0xffffff, metallic: 0.0, roughness: 0.2 });
+    const blackMat = new Material3D({ baseColor: 0x0f172a, metallic: 0.0, roughness: 0.2 });
+
     for (const b of ballDefs) {
-      const mesh = new Mesh3D({
-        geometry: createCylinderGeo(b.r * 0.85, b.r, b.r * 1.45, 16, 'y', true),
-        material: new Material3D({ baseColor: b.color, metallic: 0.05, roughness: 0.25 }),
+      const ballRoot = new Container3D();
+      const body = new Mesh3D({
+        geometry: createCylinderGeo(b.r * 0.88, b.r, b.r * 1.35, 16, 'y', true),
+        material: new Material3D({ baseColor: b.color, metallic: 0.05, roughness: 0.22 }),
         castShadow: true,
       });
-      const baseY = 0.72 + b.r * 0.7;
-      mesh.position.set(b.x, baseY, b.z);
-      group.addChild(mesh);
-      this.bouncingBalls.push({ mesh, baseY, phase: b.phase, amp: 0.38 });
+      ballRoot.addChild(body);
+
+      // Expressive cartoon eyes facing +Z
+      for (const ex of [-b.r * 0.28, b.r * 0.28]) {
+        const sclera = new Mesh3D({
+          geometry: createCylinderGeo(b.r * 0.2, b.r * 0.2, 0.08, 12, 'z', true),
+          material: whiteMat,
+        });
+        sclera.position.set(ex, b.r * 0.14, b.r * 0.92);
+        ballRoot.addChild(sclera);
+
+        const pupil = new Mesh3D({
+          geometry: createCylinderGeo(b.r * 0.1, b.r * 0.1, 0.09, 10, 'z', true),
+          material: blackMat,
+        });
+        pupil.position.set(ex, b.r * 0.14, b.r * 0.94);
+        ballRoot.addChild(pupil);
+      }
+
+      const baseY = 0.62 + b.r * 0.68;
+      ballRoot.position.set(b.x, baseY, b.z);
+      group.addChild(ballRoot);
+      this.bouncingBalls.push({ root: ballRoot, baseY, phase: b.phase, amp: 0.42 });
     }
 
     this.view3d.root.addChild(group);
 
-    const ring = this.createSelectionRing(cx, cz, 4.9, [0.16, 0.88, 0.52, 0.82]);
+    const ring = this.createSelectionRing(cx, cz, 5.4, [0.16, 0.88, 0.52, 0.84]);
     this.landmarks.push({
       id: 'ball-guys',
       x: cx,
       z: cz,
-      labelY: 4.3,
-      hitRadius: 5.0,
+      labelY: 4.9,
+      hitRadius: 5.4,
       ringMesh: ring,
     });
   }
 
-  private buildMiniCar(color: number): Container3D {
-    const car = new Container3D();
-    const body = new Mesh3D({
-      geometry: createBoxGeo(0.62, 0.28, 1.15),
-      material: new Material3D({ baseColor: color, metallic: 0.35, roughness: 0.25 }),
-      castShadow: true,
-    });
-    body.position.y = 0.2;
-    car.addChild(body);
-
-    const cabin = new Mesh3D({
-      geometry: createBoxGeo(0.46, 0.22, 0.55),
-      material: new Material3D({ baseColor: 0xe0f2fe, metallic: 0.4, roughness: 0.15 }),
-    });
-    cabin.position.set(0, 0.42, -0.05);
-    car.addChild(cabin);
-
-    return car;
-  }
-
   private buildCitySkyline(): void {
     const buildings: Array<[number, number, number, number, number, number]> = [
-      // [x, z, w, h, d, color]
-      [-12.5, 1.8, 3.2, 3.4, 2.8, 0xfbbf24], // Corner cafe
-      [-16.8, -4.5, 2.8, 5.2, 3.2, 0x93c5fd], // Blue apartment
-      [-16.8, 7.5, 3.0, 4.2, 3.4, 0xfda4af], // Coral apartment
-      [-15.2, -11.5, 3.4, 4.0, 3.0, 0xc4b5fd], // Library block
-      [0.8, -10.5, 3.2, 5.6, 3.2, 0x60a5fa], // Downtown tower
-      [5.5, -11.8, 3.6, 6.8, 3.4, 0x64748b], // Office high-rise
-      [11.2, -12.0, 3.2, 4.8, 3.0, 0xfcd34d], // Stationery shop
-      [15.6, -10.2, 3.0, 3.8, 3.0, 0x86efac], // Tech studio
-      [2.2, 11.8, 3.4, 4.6, 3.0, 0xfdba74], // Diner & arcade
-      [-3.5, 14.5, 4.2, 5.8, 3.2, 0x818cf8], // City hall annex
-      [8.5, 14.6, 3.6, 3.8, 3.0, 0x6ee7b7], // Paddock hotel
-      [15.8, 13.8, 3.2, 4.5, 3.2, 0xf9a8d4], // Toy shop
+      [-14.2, 2.5, 3.2, 3.6, 2.8, 0xfbbf24],
+      [-20.5, -5.0, 2.8, 5.4, 3.2, 0x93c5fd],
+      [-20.5, 8.2, 3.0, 4.4, 3.4, 0xfda4af],
+      [-17.2, -13.0, 3.4, 4.2, 3.0, 0xc4b5fd],
+      [1.2, -11.5, 3.2, 5.8, 3.2, 0x60a5fa],
+      [6.2, -13.2, 3.6, 7.0, 3.4, 0x64748b],
+      [12.2, -13.5, 3.2, 4.9, 3.0, 0xfcd34d],
+      [17.5, -11.8, 3.0, 4.0, 3.0, 0x86efac],
+      [1.8, 12.6, 3.4, 4.8, 3.0, 0xfdba74],
+      [-3.5, 16.5, 4.2, 6.0, 3.2, 0x818cf8],
+      [9.2, 16.4, 3.6, 4.0, 3.0, 0x6ee7b7],
+      [17.5, 15.2, 3.2, 4.6, 3.2, 0xf9a8d4],
     ];
 
     const roofMat = new Material3D({ baseColor: 0x334155, metallic: 0.1, roughness: 0.7 });
+    const winMat = new Material3D({ baseColor: 0xe0f2fe, metallic: 0.4, roughness: 0.15 });
 
     for (const [x, z, w, h, d, col] of buildings) {
       const b = new Mesh3D({
@@ -646,15 +748,25 @@ export class CityHub3D {
       });
       cap.position.set(x, h + 0.09, z);
       this.view3d.root.addChild(cap);
+
+      // Building window bands
+      for (let wy = 1.2; wy < h - 0.6; wy += 1.15) {
+        const band = new Mesh3D({
+          geometry: createBoxGeo(w + 0.04, 0.42, d * 0.72),
+          material: winMat,
+        });
+        band.position.set(x, wy, z);
+        this.view3d.root.addChild(band);
+      }
     }
   }
 
   private buildCityTrees(): void {
     const spots: Array<[number, number]> = [
-      [-4.2, -3.2], [-4.2, -8.8], [-4.2, 5.2], [-4.2, 11.2],
-      [1.2, -4.5], [1.2, 6.2], [1.2, -15.8], [-12.5, 13.5],
-      [-18.2, -1.0], [-18.2, 3.8], [17.8, -3.5], [17.8, 8.2],
-      [-6.5, -16.0], [5.8, -16.0], [13.0, -16.2],
+      [-4.8, -3.5], [-4.8, -9.8], [-4.8, 5.5], [-4.8, 12.0],
+      [1.2, -4.8], [1.2, 6.4], [1.2, -17.5], [-14.2, 15.2],
+      [-21.2, -1.0], [-21.2, 4.2], [20.2, -3.5], [20.2, 8.6],
+      [-7.2, -18.2], [5.8, -18.2], [13.5, -18.2],
     ];
 
     const trunkMat = new Material3D({ baseColor: 0x78350f, metallic: 0.0, roughness: 0.9 });
@@ -670,50 +782,27 @@ export class CityHub3D {
       this.view3d.root.addChild(trunk);
 
       const crown = new Mesh3D({
-        geometry: createCylinderGeo(0.15, 0.85, 1.5, 10, 'y', true),
+        geometry: createCylinderGeo(0.15, 0.88, 1.55, 10, 'y', true),
         material: leafMat,
         castShadow: true,
       });
-      crown.position.set(x, 1.45, z);
+      crown.position.set(x, 1.48, z);
       this.view3d.root.addChild(crown);
-    }
-  }
-
-  private buildTrafficCars(): void {
-    const specs: Array<{ axis: 'x' | 'z'; lanePos: number; t: number; speed: number; dir: 1 | -1; color: number }> = [
-      { axis: 'z', lanePos: -0.95, t: -12, speed: 3.6, dir: 1, color: 0x38bdf8 },
-      { axis: 'z', lanePos: -2.05, t: 10, speed: 3.2, dir: -1, color: 0xf472b6 },
-      { axis: 'x', lanePos: 1.55, t: -14, speed: 3.8, dir: 1, color: 0x22c55e },
-      { axis: 'x', lanePos: 0.45, t: 15, speed: 3.4, dir: -1, color: 0xfb923c },
-    ];
-
-    for (const s of specs) {
-      const car = this.buildMiniCar(s.color);
-      car.scale.set(0.75, 0.75, 0.75);
-      this.view3d.root.addChild(car);
-      this.trafficCars.push({
-        mesh: car,
-        axis: s.axis,
-        lanePos: s.lanePos,
-        t: s.t,
-        speed: s.speed,
-        dir: s.dir,
-      });
     }
   }
 
   private buildClouds(): void {
     const cloudMat = new Material3D({ baseColor: 0xffffff, metallic: 0.0, roughness: 0.95 });
     const positions: Array<[number, number, number, number]> = [
-      [-14, 13.5, -10, 0.45],
-      [6, 14.5, -14, 0.35],
-      [14, 13.0, 9, 0.5],
-      [-8, 15.0, 12, 0.4],
+      [-16, 15.5, -12, 0.45],
+      [7, 16.5, -15, 0.35],
+      [16, 14.5, 10, 0.5],
+      [-9, 17.0, 14, 0.4],
     ];
     for (const [x, y, z, spd] of positions) {
       const g = new Container3D();
-      const c1 = new Mesh3D({ geometry: createBoxGeo(3.4, 0.85, 1.8), material: cloudMat });
-      const c2 = new Mesh3D({ geometry: createBoxGeo(2.0, 0.75, 1.5), material: cloudMat });
+      const c1 = new Mesh3D({ geometry: createBoxGeo(3.6, 0.85, 1.8), material: cloudMat });
+      const c2 = new Mesh3D({ geometry: createBoxGeo(2.1, 0.75, 1.5), material: cloudMat });
       c2.position.set(0.4, 0.55, 0);
       g.addChild(c1);
       g.addChild(c2);
@@ -731,14 +820,14 @@ export class CityHub3D {
 
   zoomBy(delta: number): void {
     this.focusZoomId = null;
-    this.targetDist = Math.max(15, Math.min(40, this.targetDist + delta * 0.02));
+    this.targetDist = Math.max(12, Math.min(44, this.targetDist + delta * 0.02));
   }
 
   focusOnLandmark(id: CityLandmarkId | null): void {
     this.focusZoomId = id;
     if (!id) {
-      this.targetLook.set(0, 0.8, 0.4);
-      this.targetDist = 28.5;
+      this.targetLook.set(-0.4, 1.0, 0.5);
+      this.targetDist = 31.0;
       this.targetPitch = 0.62;
       return;
     }
@@ -746,7 +835,7 @@ export class CityHub3D {
     if (!lm) return;
     this.targetLook.set(lm.x, 1.0, lm.z);
     this.targetDist = 14.5;
-    this.targetPitch = 0.54;
+    this.targetPitch = 0.56;
   }
 
   setHoveredLandmark(id: CityLandmarkId | null): void {
@@ -872,22 +961,45 @@ export class CityHub3D {
 
     this.view3d.camera.fov = this.camFov;
     this.view3d.camera.near = 0.3;
-    this.view3d.camera.far = 180;
+    this.view3d.camera.far = 200;
     this.view3d.camera.position.copyFrom(this.camPos);
     this.view3d.camera.lookAt(this.lookTarget);
+  }
+
+  private sampleCircuit(t: number, laneOffset: number): { x: number; z: number; yaw: number } {
+    const pts = MINI_CIRCUIT_WAYPOINTS;
+    const n = pts.length;
+    const wrapped = ((t % 1) + 1) % 1;
+    const fIdx = wrapped * n;
+    const i0 = Math.floor(fIdx) % n;
+    const i1 = (i0 + 1) % n;
+    const frac = fIdx - Math.floor(fIdx);
+
+    const p0 = pts[i0];
+    const p1 = pts[i1];
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len;
+    const nz = dx / len;
+
+    return {
+      x: p0.x + dx * frac + nx * laneOffset,
+      z: p0.z + dz * frac + nz * laneOffset,
+      yaw: Math.atan2(dx, dz),
+    };
   }
 
   private update(dt: number): void {
     this.elapsed += dt;
 
-    // Gentle idle drift when not zoomed in
     if (!this.focusZoomId) {
-      this.targetYaw += dt * 0.035;
+      this.targetYaw += dt * 0.032;
     }
 
     this.updateCamera(dt);
 
-    // Animate School Pencil Emblem & Flag
+    // Animate School Pencil & Flag
     if (this.pencilEmblem) {
       this.pencilEmblem.position.y = 4.45 + Math.sin(this.elapsed * 2.2) * 0.22;
       this.pencilEmblem.rotation.y = this.elapsed * 0.9;
@@ -896,45 +1008,46 @@ export class CityHub3D {
       this.flagMesh.rotation.y = Math.sin(this.elapsed * 4.0) * 0.22;
     }
 
-    // Animate Race Track GT Cars
-    for (const r of this.trackRacers) {
-      r.angle += r.speed * dt;
-      const rx = TRACK_RX + r.radiusOffset;
-      const rz = TRACK_RZ + r.radiusOffset;
-      const px = Math.cos(r.angle) * rx;
-      const pz = Math.sin(r.angle) * rz;
-      const tx = -Math.sin(r.angle) * rx;
-      const tz = Math.cos(r.angle) * rz;
-      r.mesh.position.set(px, 0.12, pz);
-      r.mesh.rotation.set(0, Math.atan2(tx, tz), 0);
+    // Animate Ball Guys & Claw
+    if (this.clawGroup) {
+      this.clawGroup.position.x = Math.sin(this.elapsed * 1.1) * 1.3;
     }
-
-    // Animate Bouncing Ball Guys
     for (const b of this.bouncingBalls) {
       const bounce = Math.abs(Math.sin(this.elapsed * 2.8 + b.phase));
-      b.mesh.position.y = b.baseY + bounce * b.amp;
+      b.root.position.y = b.baseY + bounce * b.amp;
       const squish = bounce < 0.15 ? 1.12 : 1.0;
-      b.mesh.scale.set(squish, 1 / squish, squish);
+      b.root.scale.set(squish, 1 / squish, squish);
     }
 
-    // Animate Street Traffic Cars
+    // Animate Kenney GT Trucks around the real track
+    for (const r of this.trackRacers) {
+      r.progress = (r.progress + r.speed * dt) % 1;
+      const pose = this.sampleCircuit(r.progress, r.laneOffset);
+      r.mesh.position.set(pose.x, 0.0, pose.z);
+      _q.setFromAxisAngle(_yAxis, pose.yaw);
+      r.mesh.quaternion.copyFrom(_q);
+    }
+
+    // Animate Kenney Trucks cruising the city streets
     for (const c of this.trafficCars) {
       c.t += c.dir * c.speed * dt;
-      if (c.t > 19) c.t = -19;
-      if (c.t < -19) c.t = 19;
+      if (c.t > 21) c.t = -21;
+      if (c.t < -21) c.t = 21;
       if (c.axis === 'z') {
-        c.mesh.position.set(c.lanePos, 0.06, c.t);
-        c.mesh.rotation.set(0, c.dir > 0 ? 0 : Math.PI, 0);
+        c.mesh.position.set(c.lanePos, 0.05, c.t);
+        _q.setFromAxisAngle(_yAxis, c.dir > 0 ? 0 : Math.PI);
+        c.mesh.quaternion.copyFrom(_q);
       } else {
-        c.mesh.position.set(c.t, 0.06, c.lanePos);
-        c.mesh.rotation.set(0, c.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0);
+        c.mesh.position.set(c.t, 0.05, c.lanePos);
+        _q.setFromAxisAngle(_yAxis, c.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        c.mesh.quaternion.copyFrom(_q);
       }
     }
 
     // Drift Clouds
     for (const cl of this.clouds) {
       cl.mesh.position.x += cl.speed * dt;
-      if (cl.mesh.position.x > 28) cl.mesh.position.x = -28;
+      if (cl.mesh.position.x > 30) cl.mesh.position.x = -30;
     }
 
     // Pulse selection rings
@@ -961,6 +1074,7 @@ export class CityHub3D {
   }
 
   destroy(): void {
+    this.disposed = true;
     this.app.destroy(false, { children: true });
   }
 }

@@ -63,6 +63,7 @@ export default function ArcadeHub() {
   const [hoveredLandmark, setHoveredLandmark] = useState<CityLandmarkId | null>(null);
   const [enteringLandmark, setEnteringLandmark] = useState<CityLandmarkId | null>(null);
   const [projections, setProjections] = useState<LandmarkProjection[]>([]);
+  const [cityStatus, setCityStatus] = useState<string>("3D City · Loading Classroom & Track...");
 
   const switchGameImmediate = useCallback((game: ActiveGame) => {
     setEnteringLandmark(null);
@@ -104,11 +105,19 @@ export default function ArcadeHub() {
     if (!canvas) return;
     let disposed = false;
 
-    CityHub3D.create(canvas, (items) => {
-      if (!disposed) {
-        setProjections(items);
-      }
-    }).then((city) => {
+    CityHub3D.create(
+      canvas,
+      (items) => {
+        if (!disposed) {
+          setProjections(items);
+        }
+      },
+      (ready, label) => {
+        if (!disposed) {
+          setCityStatus(ready ? "3D Interactive City · Live Arenas" : label);
+        }
+      },
+    ).then((city) => {
       if (disposed) {
         city.destroy();
         return;
@@ -269,7 +278,7 @@ export default function ArcadeHub() {
         </div>
         <div className="arcade-hub-status-pill">
           <span className="arcade-hub-status-dot" />
-          <span>3D Interactive City · 3 Districts</span>
+          <span>{cityStatus}</span>
         </div>
       </header>
 
