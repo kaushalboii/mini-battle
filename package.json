@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@pixi/3d": "^0.1.0",
+    "@poki/netlib": "^0.0.21",
     "crashcat": "^0.0.5",
     "peerjs": "^1.5.5",
     "pixi.js": "^8.23.0",

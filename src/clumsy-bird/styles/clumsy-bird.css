@@ -1,0 +1,99 @@
+@font-face {
+  font-family: 'clumsygamefont';
+  src: url('./clumsy-bird/data/css/gamefont.woff') format('woff'),
+       url('./clumsy-bird/data/css/gamefont.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+.cb-root {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 25%, #0ea5e9 0%, #0284c7 55%, #0369a1 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  touch-action: manipulation;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+}
+
+.cb-topbar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.cb-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.cb-btn {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.cb-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.cb-pill {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.cb-stage-wrap {
+  position: relative;
+  width: min(96vw, 1080px);
+  aspect-ratio: 3 / 2;
+  max-height: 86vh;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(2, 16, 36, 0.55), 0 0 0 3px rgba(255, 255, 255, 0.18);
+  background: #0099cc;
+}
+
+.cb-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+.cb-controls-hint {
+  margin-top: 10px;
+  color: rgba(248, 250, 252, 0.9);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,86 @@
+.hp-root {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 55%, #451a03 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+}
+
+.hp-topbar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.hp-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.hp-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.hp-btn.active {
+  background: #ea580c;
+  border-color: #fdba74;
+}
+
+.hp-pill {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  color: #fed7aa;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.hp-stage {
+  position: relative;
+  width: min(96vw, 960px);
+  aspect-ratio: 16 / 10;
+  max-height: 85vh;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(251, 146, 60, 0.35);
+}
+
+.hp-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.hp-hint {
+  margin-top: 10px;
+  color: rgba(248, 250, 252, 0.85);
+  font-size: 0.84rem;
+  font-weight: 600;
+}

@@ -65,11 +65,16 @@ jobs:
             🎮 **Play Live Game on GitHub Pages**:
             👉 [https://kaushalboii.github.io/mini-battle/](https://kaushalboii.github.io/mini-battle/)
 
-            ### Included 3D Districts & Games:
-            - **🏫 School Days – The Pen Games 3D**: Pen Fight physics, 3D spiral notebook Pen & Paper (Dots & Boxes + Tic-Tac-Toe), and Pen Cap Challenge inside `school_classroom.glb`
-            - **🏁 Mini Battle Racing 3D**: 6-speed manual GT racing, drifting, jump bumps, and local multiplayer mesh
+            ### Included 3D Districts & Games (12 Total):
+            - **🏫 School Days – The Pen Games 3D**: Pen Fight, 3D spiral notebook Pen & Paper, and Pen Cap Challenge inside `school_classroom.glb`
+            - **🏁 Mini Battle Racing 3D**: 6-speed manual GT racing, drifting, jump bumps, and P2P multiplayer
             - **🟢 Ball Guys**: Squishy physics merge puzzle with cartoon eyes and tactical abilities
             - **🗼 Last Light 3D**: Lighthouse beam defense against 10 GLB sea creatures & the Kraken Boss
+            - **🐦 Clumsy Bird**: Pipe Park arcade flyer with original sprites, audio, and live P2P ghost rivals
+            - **🏀 City Hoops 3D**: Slingshot basketball shootout with swishes, moving rims, and 2× fireballs
+            - **🐍 Neon Serpent Arena**: Smooth neon snake arena with sprint boost, 2× orbs, and AI rivals
+            - **🧱 Skyline Brick Blitz**: Multi-stage brick breaker with TNT bricks & power-up drops
+            - **🚀 Astro Sky Blaster**, **🧩 Tower 2048**, **🚦 City Traffic Dash**, and **🔨 Cyber Bot Smash**
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

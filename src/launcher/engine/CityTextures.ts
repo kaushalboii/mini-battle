@@ -23,6 +23,16 @@ export interface CityTextureSet {
   signTrack: Texture;
   signBalls: Texture;
   signLighthouse: Texture;
+  signClumsy: Texture;
+  signHoops: Texture;
+  signSnake: Texture;
+  signBricks: Texture;
+  signAstro: Texture;
+  sign2048: Texture;
+  signTraffic: Texture;
+  signWhack: Texture;
+  pipeGreen: Texture;
+  arcadeNeon: Texture;
   glassTower: Texture;
   helipad: Texture;
   sandBeach: Texture;
@@ -291,6 +301,45 @@ export function createCityTextures(): CityTextureSet {
   const signTrack = makeSign('#0f172a', '#38bdf8', 'CIRCUIT', 'RACING 3D');
   const signBalls = makeSign('#064e3b', '#4ade80', 'ARENA', 'BALL GUYS');
   const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LIGHTHOUSE', 'LAST LIGHT');
+  const signClumsy = makeSign('#0369a1', '#4ade80', 'PIPE PARK', 'CLUMSY BIRD');
+  const signHoops = makeSign('#7c2d12', '#fb923c', 'COURT 3D', 'CITY HOOPS');
+  const signSnake = makeSign('#090d1e', '#22d3ee', 'NEON ARENA', 'SERPENT');
+  const signBricks = makeSign('#3b0764', '#f472b6', 'ARCADE', 'BRICK BLITZ');
+  const signAstro = makeSign('#1e1b4b', '#a78bfa', 'LAUNCHPAD', 'ASTRO BLAST');
+  const sign2048 = makeSign('#78350f', '#fbbf24', 'PUZZLE', 'TOWER 2048');
+  const signTraffic = makeSign('#064e3b', '#34d399', 'CROSSING', 'TRAFFIC DASH');
+  const signWhack = makeSign('#881337', '#fb7185', 'CARNIVAL', 'BOT SMASH');
+
+  const pipeGreen = makeCanvas(128, 128, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#166534');
+    grad.addColorStop(0.28, '#84cc16');
+    grad.addColorStop(0.5, '#bef264');
+    grad.addColorStop(0.85, '#22c55e');
+    grad.addColorStop(1, '#14532d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  const arcadeNeon = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 4;
+    for (let y = 16; y < h; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ec4899';
+    for (let x = 16; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+  });
 
   // 10. Glass Skyscraper Curtain Wall (modern downtown towers)
   const glassTower = makeCanvas(256, 512, (ctx, w, h) => {
@@ -381,6 +430,16 @@ export function createCityTextures(): CityTextureSet {
     signTrack,
     signBalls,
     signLighthouse,
+    signClumsy,
+    signHoops,
+    signSnake,
+    signBricks,
+    signAstro,
+    sign2048,
+    signTraffic,
+    signWhack,
+    pipeGreen,
+    arcadeNeon,
     glassTower,
     helipad,
     sandBeach,

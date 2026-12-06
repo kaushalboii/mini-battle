@@ -1,6 +1,6 @@
 # 🏙️ Mini Battle 3D City
 
-> An interactive **3D City Arcade Hub** built with **PixiJS 8**, **@pixi/3d**, **React 19**, and **TypeScript**. Orbit the living 3D city and click directly on the **School Campus**, **Grand Prix Track**, **Ball Guys Arena**, or **Lighthouse Island** to launch straight into any game.
+> An interactive **3D City & Multi-Game Arcade Portal** built with **PixiJS 8**, **@pixi/3d**, **React 19**, **TypeScript**, and **MiniBattle Net** P2P WebRTC multiplayer. Orbit the living 3D city and click directly on any of the **12 playable districts**—or switch to the **Arcade Portal Grid**—to launch straight into any game.
 
 [![Play Live](https://img.shields.io/badge/Play-Live-brightgreen?style=for-the-badge&logo=github)](https://kaushalboii.github.io/mini-battle/)
 [![School Days](https://img.shields.io/badge/School%20Days-Pen%20Games%203D-f59e0b?style=for-the-badge)](https://kaushalboii.github.io/mini-battle/?game=school-days)
@@ -22,6 +22,14 @@
 | 🏁 **SE Grand Prix Circuit** | **Mini Battle Racing 3D** | [https://kaushalboii.github.io/mini-battle/?game=racing](https://kaushalboii.github.io/mini-battle/?game=racing) |
 | 🟢 **SW Toy Dome** | **Ball Guys** | [https://kaushalboii.github.io/mini-battle/?game=ball-guys](https://kaushalboii.github.io/mini-battle/?game=ball-guys) |
 | 🗼 **West Harbor Island** | **Last Light 3D** | [https://kaushalboii.github.io/mini-battle/?game=last-light](https://kaushalboii.github.io/mini-battle/?game=last-light) |
+| 🐦 **East Pipe Park** | **Clumsy Bird** | [https://kaushalboii.github.io/mini-battle/?game=clumsy-bird](https://kaushalboii.github.io/mini-battle/?game=clumsy-bird) |
+| 🏀 **West Schoolyard Court** | **City Hoops 3D** | [https://kaushalboii.github.io/mini-battle/?game=hoops](https://kaushalboii.github.io/mini-battle/?game=hoops) |
+| 🐍 **East Neon Plaza** | **Neon Serpent Arena** | [https://kaushalboii.github.io/mini-battle/?game=neon-snake](https://kaushalboii.github.io/mini-battle/?game=neon-snake) |
+| 🧱 **West Harbor Arcade** | **Skyline Brick Blitz** | [https://kaushalboii.github.io/mini-battle/?game=brick-blitz](https://kaushalboii.github.io/mini-battle/?game=brick-blitz) |
+| 🚀 **NE Space Launchpad** | **Astro Sky Blaster** | [https://kaushalboii.github.io/mini-battle/?game=astro-blaster](https://kaushalboii.github.io/mini-battle/?game=astro-blaster) |
+| 🧩 **NW Puzzle Plaza** | **Tower 2048** | [https://kaushalboii.github.io/mini-battle/?game=city-2048](https://kaushalboii.github.io/mini-battle/?game=city-2048) |
+| 🚦 **SW Harbor Crossing** | **City Traffic Dash** | [https://kaushalboii.github.io/mini-battle/?game=traffic-dash](https://kaushalboii.github.io/mini-battle/?game=traffic-dash) |
+| 🔨 **SE Paddock Carnival** | **Cyber Bot Smash** | [https://kaushalboii.github.io/mini-battle/?game=cyber-whack](https://kaushalboii.github.io/mini-battle/?game=cyber-whack) |
 
 ---
 

@@ -1,4 +1,5 @@
 import Peer, { type DataConnection } from 'peerjs';
+import { Network as PokiNetwork } from '@poki/netlib';
 
 export interface MeshPlayerState {
   id: string;
@@ -119,6 +120,7 @@ class MeshBroadcastTransport {
 
 export class MeshNetworkManager {
   private peer: Peer | null = null;
+  private pokiNet: PokiNetwork | null = null;
   private hostConn: DataConnection | null = null;
   private clientConns = new Map<string, DataConnection>();
   private bc: MeshBroadcastTransport | null = null;
@@ -237,6 +239,11 @@ export class MeshNetworkManager {
       if (this.hostConn?.open) {
         this.hostConn.send(pkt);
       }
+      try {
+        this.pokiNet?.broadcast('unreliable', JSON.stringify(pkt));
+      } catch {
+        // ignore
+      }
       this.bc?.send(pkt);
     }
   }
@@ -316,6 +323,9 @@ export class MeshNetworkManager {
     // Setup local BroadcastChannel for instant same-browser / multi-tab discovery
     this.bc = new MeshBroadcastTransport(code, (pkt) => this.handleBroadcastPacket(pkt));
 
+    // Also attach @poki/netlib WebRTC mesh room as parallel P2P transport
+    this.initPokiNetlibChannel(code, true);
+
     const peer = new Peer(peerId, PEER_CONFIG);
     this.peer = peer;
 
@@ -387,6 +397,9 @@ export class MeshNetworkManager {
 
     // Setup local BroadcastChannel for zero-latency same-machine communication
     this.bc = new MeshBroadcastTransport(code, (pkt) => this.handleBroadcastPacket(pkt));
+
+    // Join parallel @poki/netlib WebRTC lobby for cross-network races
+    this.initPokiNetlibChannel(code, false);
 
     // Send immediate local announcement on BroadcastChannel
     this.bc.send({
@@ -672,7 +685,42 @@ export class MeshNetworkManager {
         conn.send(payload);
       }
     }
+    try {
+      this.pokiNet?.broadcast('reliable', JSON.stringify(payload));
+    } catch {
+      // ignore
+    }
     this.bc?.send(payload);
+  }
+
+  private initPokiNetlibChannel(code: string, asHost: boolean) {
+    try {
+      const net = new PokiNetwork(`minibattle-racing-${code}`);
+      this.pokiNet = net;
+      net.on('ready', () => {
+        if (this.pokiNet !== net) return;
+        if (asHost) void net.create({ public: false, maxPlayers: 8 }).catch(() => {});
+        else void net.join(code).catch(() => {});
+      });
+      net.on('message', (_peer, _ch, raw) => {
+        if (this.pokiNet !== net) return;
+        if (typeof raw === 'string') {
+          try {
+            const data = JSON.parse(raw) as Packet;
+            if (data && typeof data === 'object' && 'type' in data) {
+              this.handleBroadcastPacket(data);
+            }
+          } catch {
+            // ignore
+          }
+        }
+      });
+      net.on('signalingerror', () => {
+        // PeerJS + BroadcastChannel remain active
+      });
+    } catch {
+      // ignore if offline
+    }
   }
 
   private startTimers() {
@@ -758,6 +806,11 @@ export class MeshNetworkManager {
     if (this.peer) {
       try { this.peer.destroy(); } catch {}
       this.peer = null;
+    }
+
+    if (this.pokiNet) {
+      try { this.pokiNet.close?.(); } catch {}
+      this.pokiNet = null;
     }
 
     this.players.clear();
