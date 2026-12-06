@@ -99,6 +99,78 @@ export function createBoxGeo(width: number, height: number, depth: number): Geom
 }
 
 /**
+ * Smooth UV-mapped 3D sphere for Ball Guys, tree foliage, lamps, and globes.
+ */
+export function createSphereGeo(radius: number, widthSegs = 20, heightSegs = 14): Geometry3D {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const pt = (u: number, v: number): { p: [number, number, number]; n: [number, number, number] } => {
+    const phi = u * Math.PI * 2;
+    const theta = v * Math.PI;
+    const nx = -Math.cos(phi) * Math.sin(theta);
+    const ny = Math.cos(theta);
+    const nz = Math.sin(phi) * Math.sin(theta);
+    return {
+      p: [nx * radius, ny * radius, nz * radius],
+      n: [nx, ny, nz],
+    };
+  };
+
+  for (let y = 0; y < heightSegs; y++) {
+    const v0 = y / heightSegs;
+    const v1 = (y + 1) / heightSegs;
+    for (let x = 0; x < widthSegs; x++) {
+      const u0 = x / widthSegs;
+      const u1 = (x + 1) / widthSegs;
+
+      const a = pt(u0, v0);
+      const b = pt(u1, v0);
+      const c = pt(u1, v1);
+      const d = pt(u0, v1);
+
+      if (y > 0) {
+        pushTri(pos, norm, uv, a.p, d.p, b.p, a.n, d.n, b.n, [u0, v0], [u0, v1], [u1, v0]);
+      }
+      if (y < heightSegs - 1) {
+        pushTri(pos, norm, uv, b.p, d.p, c.p, b.n, d.n, c.n, [u1, v0], [u0, v1], [u1, v1]);
+      }
+    }
+  }
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
+ * Triangular pitched gable roof along the Z axis (ridge runs along Z).
+ */
+export function createRoofPrismGeo(width: number, height: number, depth: number): Geometry3D {
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const slopeLen = Math.hypot(hw, height) || 1;
+  const nL: [number, number, number] = [-height / slopeLen, hw / slopeLen, 0];
+  const nR: [number, number, number] = [height / slopeLen, hw / slopeLen, 0];
+
+  // Left slope
+  pushQuad(pos, norm, uv, [-hw, 0, hd], [0, height, hd], [0, height, -hd], [-hw, 0, -hd], nL);
+  // Right slope
+  pushQuad(pos, norm, uv, [0, height, hd], [hw, 0, hd], [hw, 0, -hd], [0, height, -hd], nR);
+  // Bottom
+  pushQuad(pos, norm, uv, [-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd], [0, -1, 0]);
+  // Front gable (+Z)
+  pushTri(pos, norm, uv, [-hw, 0, hd], [hw, 0, hd], [0, height, hd], [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0], [1, 0], [0.5, 1]);
+  // Back gable (-Z)
+  pushTri(pos, norm, uv, [hw, 0, -hd], [-hw, 0, -hd], [0, height, -hd], [0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0], [1, 0], [0.5, 1]);
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
  * Creates a cylinder or frustum/cone aligned along the Z axis (default) or Y axis.
  * When axis === 'z', +Z is top/front and -Z is bottom/back.
  */
@@ -149,13 +221,16 @@ export function createCylinderGeo(
     const n0 = flatFaceted ? mapNorm(cM, sM, slope) : mapNorm(c0, s0, slope);
     const n1 = flatFaceted ? mapNorm(cM, sM, slope) : mapNorm(c1, s1, slope);
 
+    const u0 = i / segments;
+    const u1 = (i + 1) / segments;
+
     // Ensure CCW outward winding
     if (axis === 'z') {
-      pushTri(pos, norm, uv, b0, b1, t1, n0, n1, n1);
-      pushTri(pos, norm, uv, b0, t1, t0, n0, n1, n0);
+      pushTri(pos, norm, uv, b0, b1, t1, n0, n1, n1, [u0, 0], [u1, 0], [u1, 1]);
+      pushTri(pos, norm, uv, b0, t1, t0, n0, n1, n0, [u0, 0], [u1, 1], [u0, 1]);
     } else {
-      pushTri(pos, norm, uv, b0, t1, b1, n0, n1, n1);
-      pushTri(pos, norm, uv, b0, t0, t1, n0, n0, n1);
+      pushTri(pos, norm, uv, b0, t1, b1, n0, n1, n1, [u0, 0], [u1, 1], [u1, 0]);
+      pushTri(pos, norm, uv, b0, t0, t1, n0, n0, n1, [u0, 0], [u0, 1], [u1, 1]);
     }
 
     if (capped) {
@@ -179,6 +254,78 @@ export function createCylinderGeo(
       }
     }
   }
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
+ * Smooth UV-mapped 3D sphere for Ball Guys, tree foliage, lamps, and globes.
+ */
+export function createSphereGeo(radius: number, widthSegs = 20, heightSegs = 14): Geometry3D {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const pt = (u: number, v: number): { p: [number, number, number]; n: [number, number, number] } => {
+    const phi = u * Math.PI * 2;
+    const theta = v * Math.PI;
+    const nx = -Math.cos(phi) * Math.sin(theta);
+    const ny = Math.cos(theta);
+    const nz = Math.sin(phi) * Math.sin(theta);
+    return {
+      p: [nx * radius, ny * radius, nz * radius],
+      n: [nx, ny, nz],
+    };
+  };
+
+  for (let y = 0; y < heightSegs; y++) {
+    const v0 = y / heightSegs;
+    const v1 = (y + 1) / heightSegs;
+    for (let x = 0; x < widthSegs; x++) {
+      const u0 = x / widthSegs;
+      const u1 = (x + 1) / widthSegs;
+
+      const a = pt(u0, v0);
+      const b = pt(u1, v0);
+      const c = pt(u1, v1);
+      const d = pt(u0, v1);
+
+      if (y > 0) {
+        pushTri(pos, norm, uv, a.p, d.p, b.p, a.n, d.n, b.n, [u0, v0], [u0, v1], [u1, v0]);
+      }
+      if (y < heightSegs - 1) {
+        pushTri(pos, norm, uv, b.p, d.p, c.p, b.n, d.n, c.n, [u1, v0], [u0, v1], [u1, v1]);
+      }
+    }
+  }
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
+ * Triangular pitched gable roof along the Z axis (ridge runs along Z).
+ */
+export function createRoofPrismGeo(width: number, height: number, depth: number): Geometry3D {
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const slopeLen = Math.hypot(hw, height) || 1;
+  const nL: [number, number, number] = [-height / slopeLen, hw / slopeLen, 0];
+  const nR: [number, number, number] = [height / slopeLen, hw / slopeLen, 0];
+
+  // Left slope
+  pushQuad(pos, norm, uv, [-hw, 0, hd], [0, height, hd], [0, height, -hd], [-hw, 0, -hd], nL);
+  // Right slope
+  pushQuad(pos, norm, uv, [0, height, hd], [hw, 0, hd], [hw, 0, -hd], [0, height, -hd], nR);
+  // Bottom
+  pushQuad(pos, norm, uv, [-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd], [0, -1, 0]);
+  // Front gable (+Z)
+  pushTri(pos, norm, uv, [-hw, 0, hd], [hw, 0, hd], [0, height, hd], [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0], [1, 0], [0.5, 1]);
+  // Back gable (-Z)
+  pushTri(pos, norm, uv, [hw, 0, -hd], [-hw, 0, -hd], [0, height, -hd], [0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0], [1, 0], [0.5, 1]);
 
   return buildGeometry(pos, norm, uv);
 }
@@ -212,6 +359,78 @@ export function createDiscGeo(innerRadius: number, outerRadius: number, segments
       pushTri(pos, norm, uv, i0, i1, o1, up, up, up);
     }
   }
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
+ * Smooth UV-mapped 3D sphere for Ball Guys, tree foliage, lamps, and globes.
+ */
+export function createSphereGeo(radius: number, widthSegs = 20, heightSegs = 14): Geometry3D {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const pt = (u: number, v: number): { p: [number, number, number]; n: [number, number, number] } => {
+    const phi = u * Math.PI * 2;
+    const theta = v * Math.PI;
+    const nx = -Math.cos(phi) * Math.sin(theta);
+    const ny = Math.cos(theta);
+    const nz = Math.sin(phi) * Math.sin(theta);
+    return {
+      p: [nx * radius, ny * radius, nz * radius],
+      n: [nx, ny, nz],
+    };
+  };
+
+  for (let y = 0; y < heightSegs; y++) {
+    const v0 = y / heightSegs;
+    const v1 = (y + 1) / heightSegs;
+    for (let x = 0; x < widthSegs; x++) {
+      const u0 = x / widthSegs;
+      const u1 = (x + 1) / widthSegs;
+
+      const a = pt(u0, v0);
+      const b = pt(u1, v0);
+      const c = pt(u1, v1);
+      const d = pt(u0, v1);
+
+      if (y > 0) {
+        pushTri(pos, norm, uv, a.p, d.p, b.p, a.n, d.n, b.n, [u0, v0], [u0, v1], [u1, v0]);
+      }
+      if (y < heightSegs - 1) {
+        pushTri(pos, norm, uv, b.p, d.p, c.p, b.n, d.n, c.n, [u1, v0], [u0, v1], [u1, v1]);
+      }
+    }
+  }
+
+  return buildGeometry(pos, norm, uv);
+}
+
+/**
+ * Triangular pitched gable roof along the Z axis (ridge runs along Z).
+ */
+export function createRoofPrismGeo(width: number, height: number, depth: number): Geometry3D {
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+
+  const slopeLen = Math.hypot(hw, height) || 1;
+  const nL: [number, number, number] = [-height / slopeLen, hw / slopeLen, 0];
+  const nR: [number, number, number] = [height / slopeLen, hw / slopeLen, 0];
+
+  // Left slope
+  pushQuad(pos, norm, uv, [-hw, 0, hd], [0, height, hd], [0, height, -hd], [-hw, 0, -hd], nL);
+  // Right slope
+  pushQuad(pos, norm, uv, [0, height, hd], [hw, 0, hd], [hw, 0, -hd], [0, height, -hd], nR);
+  // Bottom
+  pushQuad(pos, norm, uv, [-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd], [0, -1, 0]);
+  // Front gable (+Z)
+  pushTri(pos, norm, uv, [-hw, 0, hd], [hw, 0, hd], [0, height, hd], [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0], [1, 0], [0.5, 1]);
+  // Back gable (-Z)
+  pushTri(pos, norm, uv, [hw, 0, -hd], [-hw, 0, -hd], [0, height, -hd], [0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0], [1, 0], [0.5, 1]);
 
   return buildGeometry(pos, norm, uv);
 }
