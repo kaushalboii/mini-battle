@@ -19,6 +19,9 @@ export interface CityTextureSet {
   hazardStripe: Texture;
   facades: Texture[];
   ballFaces: Texture[];
+  signSchool: Texture;
+  signTrack: Texture;
+  signBalls: Texture;
 }
 
 export function createCityTextures(): CityTextureSet {
@@ -263,6 +266,26 @@ export function createCityTextures(): CityTextureSet {
     }),
   );
 
+  const makeSign = (bg: string, border: string, label: string, sub: string) =>
+    makeCanvas(256, 64, (ctx, w, h) => {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, w - 6, h - 6);
+      ctx.fillStyle = '#fffbeb';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, w / 2, 32);
+      ctx.fillStyle = border;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(sub, w / 2, 52);
+    });
+
+  const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL DAYS', 'PEN GAMES 3D');
+  const signTrack = makeSign('#0f172a', '#38bdf8', 'RACE TRACK', 'MINI BATTLE GP');
+  const signBalls = makeSign('#064e3b', '#4ade80', 'BALL GUYS', 'MERGE ARENA');
+
   return {
     brickSchool,
     roofTiles,
@@ -273,5 +296,8 @@ export function createCityTextures(): CityTextureSet {
     hazardStripe,
     facades,
     ballFaces,
+    signSchool,
+    signTrack,
+    signBalls,
   };
 }

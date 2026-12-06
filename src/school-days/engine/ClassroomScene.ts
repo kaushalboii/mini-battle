@@ -79,7 +79,7 @@ export class ClassroomScene {
     });
 
     onProgress?.(0.35, 'Loading 3D school classroom...');
-    const gltf = await Assets.load('./school_classroom.glb');
+    const gltf = await Assets.load('./models/school_classroom.glb');
 
     onProgress?.(0.8, 'Setting up school desk...');
     const view3d = new View3D({

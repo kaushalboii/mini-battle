@@ -58,21 +58,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tagger.outputs.tag }}
-          name: "Release ${{ steps.tagger.outputs.tag }} - Starter Kit Racing 3D"
+          name: "Release ${{ steps.tagger.outputs.tag }} - Mini Battle 3D City"
           body: |
-            ## 🏎️ Starter Kit Racing 3D (${{ steps.tagger.outputs.tag }})
+            ## 🏙️ Mini Battle 3D City (${{ steps.tagger.outputs.tag }})
 
             🎮 **Play Live Game on GitHub Pages**:
             👉 [https://kaushalboii.github.io/mini-battle/](https://kaushalboii.github.io/mini-battle/)
 
-            ### 🚀 Kenney's Starter Kit Racing 3D Port:
-            - **3D Vehicle Physics**: Arcade truck driving model with steering, drifting, and suspension roll
-            - **Dynamic Drift Marks**: Streaming real-time tire skid ribbons on the asphalt
-            - **Particle Smoke Trails**: World-space drift smoke puffs emitted from rear wheels
-            - **Multi-Gear Procedural Audio**: 3-speed transmission, RPM curves, lowpass throttle filter, and skid screech
-            - **2D Lap Timer HUD**: Lap counter, current lap time, last lap, and persistent best lap
-            - **Follow Camera**: Dynamic lead vector, smoothing, and look-at target
-            - **Touch & Gamepad Controls**: Mobile on-screen joystick and steering pedals
+            ### Included 3D Districts & Games:
+            - **🏫 School Days – The Pen Games 3D**: Pen Fight physics, 3D spiral notebook Pen & Paper (Dots & Boxes + Tic-Tac-Toe), and Pen Cap Challenge inside `school_classroom.glb`
+            - **🏁 Mini Battle Racing 3D**: 6-speed manual GT racing, drifting, jump bumps, and local multiplayer mesh
+            - **🟢 Ball Guys**: Squishy physics merge puzzle with cartoon eyes and tactical abilities
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import RacingGame from "../racing/components/RacingGame";
-import BallGuysGame from "../ball-guys/components/BallGuysGame";
-import SchoolDaysGame from "../school-days/components/SchoolDaysGame";
-import { GtaAudio } from "../racing/utils/gtaAudio";
-import { CityHub3D, CityLandmarkId, LandmarkProjection } from "./CityHub3D";
-import "./arcade-hub.css";
+import RacingGame from "../../racing/components/RacingGame";
+import BallGuysGame from "../../ball-guys/components/BallGuysGame";
+import SchoolDaysGame from "../../school-days/components/SchoolDaysGame";
+import { GtaAudio } from "../../racing/utils/gtaAudio";
+import { CityHub3D, CityLandmarkId, LandmarkProjection } from "../engine/CityHub3D";
+import "../styles/arcade-hub.css";
 
 type ActiveGame = "menu" | CityLandmarkId;
 

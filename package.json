@@ -1,6 +1,6 @@
 {
-  "name": "starter-kit-racing-3d",
-  "version": "3.0.0",
+  "name": "mini-battle-3d-city",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,17 +23,17 @@
     "typescript": "^5.9.3",
     "vite": "^8.0.13"
   },
-  "description": "Starter Kit Racing 3D - Kenney Starter Kit Racing with vehicle physics, dynamic drift marks, particle smoke, multi-gear audio and 2D lap timer",
+  "description": "Mini Battle 3D City - Interactive 3D City Hub featuring School Days: The Pen Games 3D, Mini Battle Racing 3D, and Ball Guys",
   "author": "kaushalboii",
   "license": "MIT",
   "keywords": [
+    "3d-city",
+    "school-days",
+    "pen-fight",
     "racing",
-    "game",
-    "threejs",
     "pixi3d",
-    "drift",
-    "kenney",
-    "physics",
-    "webgl"
+    "webgl",
+    "webgpu",
+    "mini-games"
   ]
 }

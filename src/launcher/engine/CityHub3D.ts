@@ -1,8 +1,8 @@
 import { Container3D, DirectionalLight, FlatMaterial, Material3D, Mesh3D, Model3D, Quaternion, Vector3, View3D } from '@pixi/3d';
 import { Application, Assets } from 'pixi.js';
-import { rendererPreference } from '../racing/engine/getPreference';
-import { model } from '../racing/engine/manifest';
-import { buildPenCapModel, buildPenModel } from '../school-days/engine/PenModels';
+import { rendererPreference } from '../../racing/engine/getPreference';
+import { model } from '../../racing/engine/manifest';
+import { buildPenCapModel, buildPenModel } from '../../school-days/engine/PenModels';
 import {
   createBoxGeo,
   createCylinderGeo,
@@ -10,8 +10,8 @@ import {
   createRoofPrismGeo,
   createSphereGeo,
   setPolygonOffset,
-} from '../school-days/engine/ProceduralGeo';
-import { CAP_SKINS, PEN_SKINS } from '../school-days/types';
+} from '../../school-days/engine/ProceduralGeo';
+import { CAP_SKINS, PEN_SKINS } from '../../school-days/types';
 import { CityTextureSet, createCityTextures } from './CityTextures';
 
 export type CityLandmarkId = 'school-days' | 'racing' | 'ball-guys';
@@ -321,6 +321,13 @@ export class CityHub3D {
     this.trackRoot.scale.set(TRACK_SCALE, TRACK_SCALE, TRACK_SCALE);
     root.addChild(this.trackRoot);
     const trackRing = this.createSelectionRing(TRACK_X, TRACK_Z, 9.6, [0.22, 0.74, 0.98, 0.85]);
+    const trackSign = new Mesh3D({
+      geometry: createBoxGeo(3.4, 0.8, 0.2),
+      material: new Material3D({ baseColorTexture: this.tex.signTrack, roughness: 0.4, metallic: 0.1 }),
+      castShadow: true,
+    });
+    trackSign.position.set(TRACK_X, 2.8, TRACK_Z + 0.5);
+    root.addChild(trackSign);
     this.landmarks.push({
       id: 'racing',
       x: TRACK_X,
@@ -346,7 +353,7 @@ export class CityHub3D {
 
     // 1. Load real school_classroom.glb into the School Campus
     try {
-      const classroomGltf = await Assets.load('./school_classroom.glb');
+      const classroomGltf = await Assets.load('./models/school_classroom.glb');
       if (this.disposed) return;
 
       const classroom = new Model3D({
@@ -597,6 +604,14 @@ export class CityHub3D {
     porticoRoof.position.set(0, 2.4, shellD * 0.5 + 0.55);
     group.addChild(porticoRoof);
 
+    const schoolSign = new Mesh3D({
+      geometry: createBoxGeo(2.4, 0.56, 0.12),
+      material: new Material3D({ baseColorTexture: this.tex.signSchool, roughness: 0.45, metallic: 0.05 }),
+      castShadow: true,
+    });
+    schoolSign.position.set(0, 2.02, shellD * 0.5 + 1.15);
+    group.addChild(schoolSign);
+
     const door = new Mesh3D({
       geometry: createBoxGeo(1.1, 1.45, 0.14),
       material: new Material3D({ baseColor: 0x451a03, roughness: 0.65, metallic: 0.05 }),
@@ -724,6 +739,14 @@ export class CityHub3D {
     const crossBar = new Mesh3D({ geometry: createBoxGeo(7.4, 0.24, 0.28), material: gantryMat, castShadow: true });
     crossBar.position.set(0, 4.3, 0);
     group.addChild(crossBar);
+
+    const ballsSign = new Mesh3D({
+      geometry: createBoxGeo(3.0, 0.72, 0.2),
+      material: new Material3D({ baseColorTexture: this.tex.signBalls, roughness: 0.4, metallic: 0.1 }),
+      castShadow: true,
+    });
+    ballsSign.position.set(0, 4.78, 0);
+    group.addChild(ballsSign);
 
     this.clawGroup = new Container3D();
     const clawHead = new Mesh3D({ geometry: createCylinderGeo(0.28, 0.36, 0.45, 14, 'y', true), material: yellowMat, castShadow: true });
