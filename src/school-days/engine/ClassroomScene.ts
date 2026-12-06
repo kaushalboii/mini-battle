@@ -268,7 +268,7 @@ export class ClassroomScene {
   screenToPlaneXZ(
     clientX: number,
     clientY: number,
-    planeY = DESK_BOUNDS.topY,
+    planeY: number = DESK_BOUNDS.topY,
   ): { x: number; z: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
