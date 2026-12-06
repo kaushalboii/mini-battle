@@ -1,24 +1,28 @@
 import { useEffect, useState } from "react";
 import RacingGame from "../racing/components/RacingGame";
 import BallGuysGame from "../ball-guys/components/BallGuysGame";
+import SchoolDaysGame from "../school-days/components/SchoolDaysGame";
 import { GtaAudio } from "../racing/utils/gtaAudio";
 import "./arcade-hub.css";
 
-type ActiveGame = "menu" | "racing" | "ball-guys";
+type ActiveGame = "menu" | "racing" | "ball-guys" | "school-days";
+type CardKey = "racing" | "ball-guys" | "school-days";
+
+const CARD_ORDER: CardKey[] = ["school-days", "racing", "ball-guys"];
 
 export default function ArcadeHub() {
   const [activeGame, setActiveGame] = useState<ActiveGame>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const g = params.get("game");
-      if (g === "racing" || g === "ball-guys") return g;
+      if (g === "racing" || g === "ball-guys" || g === "school-days") return g;
       return "menu";
     } catch {
       return "menu";
     }
   });
 
-  const [selectedCard, setSelectedCard] = useState<"racing" | "ball-guys">("racing");
+  const [selectedCard, setSelectedCard] = useState<CardKey>("school-days");
 
   const switchGame = (game: ActiveGame) => {
     GtaAudio.playSelect();
@@ -40,12 +44,13 @@ export default function ArcadeHub() {
     if (activeGame !== "menu") return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const idx = CARD_ORDER.indexOf(selectedCard);
       if (e.code === "ArrowLeft" || e.code === "KeyA") {
         GtaAudio.playHover();
-        setSelectedCard("racing");
+        setSelectedCard(CARD_ORDER[(idx + CARD_ORDER.length - 1) % CARD_ORDER.length]);
       } else if (e.code === "ArrowRight" || e.code === "KeyD") {
         GtaAudio.playHover();
-        setSelectedCard("ball-guys");
+        setSelectedCard(CARD_ORDER[(idx + 1) % CARD_ORDER.length]);
       } else if (e.code === "Enter" || e.code === "Space") {
         e.preventDefault();
         switchGame(selectedCard);
@@ -64,6 +69,10 @@ export default function ArcadeHub() {
     return <BallGuysGame onBackToMenu={() => switchGame("menu")} />;
   }
 
+  if (activeGame === "school-days") {
+    return <SchoolDaysGame onBackToHub={() => switchGame("menu")} />;
+  }
+
   return (
     <div className="arcade-hub-root">
       <div className="arcade-hub-ambient" />
@@ -78,7 +87,7 @@ export default function ArcadeHub() {
         <div className="arcade-hub-topbar-meta">
           <div className="arcade-hub-status-pill">
             <span className="arcade-hub-status-dot" />
-            <span>2 Games Available</span>
+            <span>3 Games Available</span>
           </div>
         </div>
       </header>
@@ -90,8 +99,79 @@ export default function ArcadeHub() {
           <p className="arcade-hub-tagline">Choose an arcade title to begin playing</p>
         </div>
 
-        {/* Dual Cards */}
+        {/* Showcase Cards */}
         <div className="arcade-cards-grid">
+          {/* Card 0: School Days – The Pen Games 3D */}
+          <div
+            className={`arcade-card card-schooldays ${selectedCard === "school-days" ? "active-selected" : ""}`}
+            onClick={() => switchGame("school-days")}
+            onMouseEnter={() => {
+              if (selectedCard !== "school-days") {
+                GtaAudio.playHover();
+                setSelectedCard("school-days");
+              }
+            }}
+          >
+            <div className="arcade-card-hero hero-schooldays">
+              <div className="hero-art-container">
+                <svg viewBox="0 0 280 120" className="hero-svg-car" fill="none">
+                  {/* Wooden school desk surface */}
+                  <rect x="30" y="84" width="220" height="16" rx="4" fill="#92400e" stroke="#f59e0b" strokeWidth="1.5" />
+                  {/* Notebook */}
+                  <rect x="108" y="34" width="64" height="50" rx="4" fill="#fefce8" stroke="#94a3b8" strokeWidth="1.5" />
+                  <line x1="118" y1="46" x2="162" y2="46" stroke="#93c5fd" strokeWidth="1.5" />
+                  <line x1="118" y1="56" x2="162" y2="56" stroke="#93c5fd" strokeWidth="1.5" />
+                  <line x1="118" y1="66" x2="162" y2="66" stroke="#93c5fd" strokeWidth="1.5" />
+                  {/* Blue BIC Pen */}
+                  <g transform="rotate(-14 82 66)">
+                    <rect x="44" y="61" width="70" height="9" rx="3" fill="#2563eb" stroke="#93c5fd" strokeWidth="1.2" />
+                    <polygon points="114,61 128,65.5 114,70" fill="#fbbf24" />
+                  </g>
+                  {/* Yellow HB Pencil */}
+                  <g transform="rotate(12 198 66)">
+                    <rect x="160" y="61" width="70" height="9" rx="2" fill="#eab308" stroke="#fef08a" strokeWidth="1.2" />
+                    <rect x="150" y="61" width="10" height="9" rx="2" fill="#f472b6" />
+                    <polygon points="230,61 244,65.5 230,70" fill="#fde68a" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <div className="arcade-card-body">
+              <div className="arcade-card-top-row">
+                <span className="arcade-card-category">3D Classroom Collection</span>
+                <span className="arcade-card-players">1 - 2 Players</span>
+              </div>
+
+              <h2 className="arcade-card-title">School Days 3D</h2>
+
+              <p className="arcade-card-desc">
+                Sit at your old school desk inside a 3D classroom! Play Pen Fight physics,
+                Pen &amp; Paper (Dots &amp; Boxes, Tic-Tac-Toe), and Pen Cap Challenge.
+              </p>
+
+              <div className="arcade-card-badges">
+                <span className="arcade-badge">Pen Fight Physics</span>
+                <span className="arcade-badge">3D Notebook Ink</span>
+                <span className="arcade-badge">Pen Cap Flick</span>
+                <span className="arcade-badge">Classic School Mode</span>
+              </div>
+
+              <button
+                className="arcade-btn-launch"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  switchGame("school-days");
+                }}
+              >
+                <span>Play School Days</span>
+                <svg viewBox="0 0 24 24" className="arcade-btn-arrow">
+                  <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
           {/* Card 1: 3D Racing */}
           <div
             className={`arcade-card card-racing ${selectedCard === "racing" ? "active-selected" : ""}`}

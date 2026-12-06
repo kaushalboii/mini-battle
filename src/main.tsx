@@ -3,5 +3,6 @@ import ArcadeHub from "./launcher/ArcadeHub";
 import "./launcher/arcade-hub.css";
 import "./racing/styles/racing.css";
 import "./ball-guys/styles/ball-guys.css";
+import "./school-days/styles/school-days.css";
 
 createRoot(document.getElementById("root")!).render(<ArcadeHub />);

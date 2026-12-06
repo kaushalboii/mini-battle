@@ -108,7 +108,7 @@
 /* Central Showcase Container */
 .arcade-hub-main {
   width: 100%;
-  max-width: 980px;
+  max-width: 1200px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -138,13 +138,13 @@
 /* Dual Showcase Cards */
 .arcade-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(320px, 450px));
-  gap: 24px;
+  grid-template-columns: repeat(3, minmax(260px, 380px));
+  gap: 20px;
   width: 100%;
   justify-content: center;
 }
 
-@media (max-width: 740px) {
+@media (max-width: 940px) {
   .arcade-cards-grid {
     grid-template-columns: 1fr;
     max-width: 420px;
@@ -188,6 +188,12 @@
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(250, 204, 21, 0.12);
 }
 
+.arcade-card.card-schooldays:hover,
+.arcade-card.card-schooldays.active-selected {
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(245, 158, 11, 0.16);
+}
+
 /* Hero Art Frame */
 .arcade-card-hero {
   height: 140px;
@@ -206,6 +212,10 @@
 
 .hero-ballguys {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.6) 100%);
+}
+
+.hero-schooldays {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(20, 83, 45, 0.45) 100%);
 }
 
 .hero-art-container {
