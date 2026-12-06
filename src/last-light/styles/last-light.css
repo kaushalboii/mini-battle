@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #000;
+  background: #0e1620;
   user-select: none;
 }
 
@@ -13,7 +13,7 @@
   height: 100%;
   border: none;
   display: block;
-  background: #000;
+  background: #0e1620;
 }
 
 .ll-back-pill {
