@@ -1,5 +1,17 @@
-import { Container3D, DirectionalLight, FlatMaterial, Material3D, Mesh3D, Model3D, Quaternion, Vector3, View3D } from '@pixi/3d';
-import { Application, Assets } from 'pixi.js';
+import {
+  Container3D,
+  DirectionalLight,
+  FlatMaterial,
+  type Fog,
+  type Hemisphere,
+  Material3D,
+  Mesh3D,
+  Model3D,
+  Quaternion,
+  Vector3,
+  View3D,
+} from '@pixi/3d';
+import { Application, Assets, Point } from 'pixi.js';
 import { rendererPreference } from '../../racing/engine/getPreference';
 import { model } from '../../racing/engine/manifest';
 import { buildPenCapModel, buildPenModel } from '../../school-days/engine/PenModels';
@@ -37,12 +49,58 @@ interface LandmarkDef {
   ringMesh: Mesh3D;
 }
 
+export interface LandmarkScreenPos {
+  id: CityLandmarkId;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface CityVehicleTelemetry {
+  id: string;
+  kind: string;
+  name: string;
+  sub: string;
+  plate: string;
+  plateType: 'pvt' | 'com' | 'ev';
+  fuel: string;
+  cap: number;
+  occ: number;
+  route: string;
+  road: string;
+  status: string;
+  statusCls: '' | 'wait' | 'stop';
+  speedKmh: number;
+  maxKmh: number;
+  distanceMeters: number;
+}
+
+export type CityPickResult =
+  | { type: 'landmark'; id: CityLandmarkId }
+  | { type: 'vehicle'; id: string }
+  | null;
+
 interface LoopVehicle {
+  id: string;
   mesh: Container3D;
   loop: Array<{ x: number; z: number }>;
   progress: number;
   speed: number;
   laneOffset: number;
+  isRacer: boolean;
+  worldX: number;
+  worldZ: number;
+  distanceMeters: number;
+  kind: string;
+  name: string;
+  sub: string;
+  plate: string;
+  plateType: 'pvt' | 'com' | 'ev';
+  fuel: string;
+  cap: number;
+  occ: number;
+  route: string;
+  maxKmh: number;
 }
 
 interface BouncingBall {
@@ -173,15 +231,50 @@ function sampleLoop(
   };
 }
 
+function lerpHex(dayHex: number, nightHex: number, t: number): number {
+  const dr = (dayHex >> 16) & 0xff;
+  const dg = (dayHex >> 8) & 0xff;
+  const db = dayHex & 0xff;
+  const nr = (nightHex >> 16) & 0xff;
+  const ng = (nightHex >> 8) & 0xff;
+  const nb = nightHex & 0xff;
+  const r = Math.round(dr + (nr - dr) * t);
+  const g = Math.round(dg + (ng - dg) * t);
+  const b = Math.round(db + (nb - db) * t);
+  return (r << 16) | (g << 8) | b;
+}
+
+function describeRoadAt(x: number, z: number, isRacer: boolean): string {
+  if (isRacer) return 'SE Grand Prix Circuit';
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  if (ax > 37 || az > 35) return 'Outer Coastal Boulevard';
+  if (ax > 19 || az > 18) return 'Mid-Ring Avenue';
+  return 'Central Crossroads';
+}
+
 export class CityHub3D {
   app: Application;
   view3d: View3D;
   canvas: HTMLCanvasElement;
   private tex: CityTextureSet;
+  private sun: DirectionalLight;
+  private fill: DirectionalLight;
+  private envHemi: Hemisphere;
+  private fogCfg: Fog;
+  private oceanMat!: Material3D;
+  private bulbMat!: Material3D;
+  private cloudMat!: Material3D;
 
   private landmarks: LandmarkDef[] = [];
   private hoveredId: CityLandmarkId | null = null;
+  private selectedId: CityLandmarkId | null = null;
+  private highlightedIds: Set<CityLandmarkId> | null = null;
   private focusZoomId: CityLandmarkId | null = null;
+  private tourAutoRotate = false;
+
+  private nightTarget = 0;
+  private nightMix = 0;
 
   private schoolRoot = new Container3D();
   private trackRoot = new Container3D();
@@ -206,6 +299,9 @@ export class CityHub3D {
 
   private streetVehicles: LoopVehicle[] = [];
   private trackRacers: LoopVehicle[] = [];
+  private selectedVehicleId: string | null = null;
+  private followVehicleId: string | null = null;
+  private vehicleRingMesh!: Mesh3D;
   private bouncingBalls: BouncingBall[] = [];
   private clouds: Array<{ mesh: Container3D; speed: number }> = [];
 
@@ -221,17 +317,26 @@ export class CityHub3D {
   private camFov = 45;
   private elapsed = 0;
   private disposed = false;
+  private screenOut = new Point();
 
   private constructor(
     app: Application,
     view3d: View3D,
     canvas: HTMLCanvasElement,
     tex: CityTextureSet,
+    sun: DirectionalLight,
+    fill: DirectionalLight,
+    envHemi: Hemisphere,
+    fogCfg: Fog,
   ) {
     this.app = app;
     this.view3d = view3d;
     this.canvas = canvas;
     this.tex = tex;
+    this.sun = sun;
+    this.fill = fill;
+    this.envHemi = envHemi;
+    this.fogCfg = fogCfg;
   }
 
   static async create(canvas: HTMLCanvasElement): Promise<CityHub3D> {
@@ -240,29 +345,32 @@ export class CityHub3D {
       canvas,
       resizeTo: window,
       preference: rendererPreference,
-      backgroundColor: 0xa5cbe8,
+      backgroundColor: 0xf4f0e8,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
     });
+
+    const envHemi: Hemisphere = {
+      skyColor: 0xfff8ec,
+      groundColor: 0xe6d9c4,
+      intensity: 1.25,
+    };
+    const fogCfg: Fog = { type: 'linear', color: 0xf4f0e8, near: 98, far: 220 };
 
     const view3d = new View3D({
       autoResize: true,
       shadowQuality: 'medium',
       toneMapping: 'aces',
       exposure: 1.06,
-      environment: {
-        skyColor: 0xfff5e4,
-        groundColor: 0x5c7f4a,
-        intensity: 1.15,
-      },
-      background: 0xa5cbe8,
-      fog: { type: 'linear', color: 0xc2dced, near: 95, far: 215 },
+      environment: envHemi,
+      background: 0xf4f0e8,
+      fog: fogCfg,
     });
     app.stage.addChild(view3d);
 
     const sun = new DirectionalLight({
-      color: 0xfff1d6,
-      intensity: 2.35,
+      color: 0xfff2dd,
+      intensity: 2.45,
       castShadow: true,
       shadow: {
         bias: 0.0007,
@@ -277,8 +385,8 @@ export class CityHub3D {
     view3d.root.addChild(sun);
 
     const fill = new DirectionalLight({
-      color: 0xdbeafe,
-      intensity: 0.85,
+      color: 0xe2ecfa,
+      intensity: 0.88,
       castShadow: false,
     });
     fill.position.set(-32, 24, 28);
@@ -286,7 +394,7 @@ export class CityHub3D {
     view3d.root.addChild(fill);
 
     const tex = createCityTextures();
-    const city = new CityHub3D(app, view3d, canvas, tex);
+    const city = new CityHub3D(app, view3d, canvas, tex, sun, fill, envHemi, fogCfg);
     city.buildMetropolis();
     city.updateCamera(1);
 
@@ -304,9 +412,10 @@ export class CityHub3D {
     const root = this.view3d.root;
 
     // 1. Vast Ocean, Sandy Coastline & Island Base (88 x 84 metropolis!)
+    this.oceanMat = new Material3D({ baseColor: 0xa9c8da, metallic: 0.08, roughness: 0.34 });
     const ocean = new Mesh3D({
       geometry: createBoxGeo(320, 0.4, 320),
-      material: new Material3D({ baseColor: 0x3594cf, metallic: 0.14, roughness: 0.24 }),
+      material: this.oceanMat,
       receiveShadow: true,
     });
     ocean.position.set(-8, -0.65, 0);
@@ -435,6 +544,8 @@ export class CityHub3D {
     this.buildStreetLamps();
     this.buildCityTrees();
     this.buildClouds();
+    this.vehicleRingMesh = this.createSelectionRing(0, -100, 1.35, [0.85, 0.54, 0.44, 0.92]);
+    this.vehicleRingMesh.visible = false;
     root.addChild(this.trafficRoot);
   }
 
@@ -555,44 +666,102 @@ export class CityHub3D {
       }
 
       const racerKeys = ['vehicle-truck-yellow', 'vehicle-truck-red', 'vehicle-truck-purple'];
+      const racerMeta = [
+        { name: 'Solaris GP-01', sub: 'Team Sunburst · Racing Circuit', plate: 'MB 01 GP 01', fuel: 'Racing E85' },
+        { name: 'Crimson Apex-04', sub: 'Team Terracotta · Racing Circuit', plate: 'MB 04 GP 04', fuel: 'Racing E85' },
+        { name: 'Violet Vortex-07', sub: 'Team Horizon · Racing Circuit', plate: 'MB 07 GP 07', fuel: 'Hybrid Turbo' },
+      ];
       racerKeys.forEach((rk, idx) => {
         if (!sources[rk]) return;
         const truck = new Model3D({ source: sources[rk] as any, castShadow: true, receiveShadow: true });
         truck.scale.set(0.55, 0.55, 0.55);
         this.trackRoot.addChild(truck);
+        const meta = racerMeta[idx];
         this.trackRacers.push({
+          id: `racer-${idx}`,
           mesh: truck,
           loop: EXACT_CIRCUIT_POINTS,
           progress: idx / racerKeys.length,
           speed: 0.13 + idx * 0.015,
           laneOffset: (idx - 1) * 0.85,
+          isRacer: true,
+          worldX: TRACK_X,
+          worldZ: TRACK_Z,
+          distanceMeters: 1200 + idx * 430,
+          kind: 'GRAND PRIX RACER',
+          name: meta.name,
+          sub: meta.sub,
+          plate: meta.plate,
+          plateType: 'com',
+          fuel: meta.fuel,
+          cap: 1,
+          occ: 1,
+          route: 'Grand Prix 5-Turn Loop',
+          maxKmh: 165,
         });
       });
 
       // Mid-Ring + Outer-Ring City Traffic Vehicles
       const ringKeys = ['vehicle-truck-green', 'vehicle-truck-red', 'vehicle-truck-yellow', 'vehicle-truck-purple'];
+      const streetMeta = [
+        { kind: 'ELECTRIC SHUTTLE', name: 'Sage Transit', sub: 'District Shuttle · zero tailpipe', plate: 'MB 37 EV 104', plateType: 'ev' as const, fuel: 'Electric', cap: 12, occ: 7 },
+        { kind: 'COASTAL VAN', name: 'Harbor Express', sub: 'Terracotta cargo · pier deliveries', plate: 'MB 38 CM 209', plateType: 'com' as const, fuel: 'Diesel', cap: 3, occ: 2 },
+        { kind: 'CITY TAXI', name: 'Sunny Cab', sub: 'Licensed city cab · meter active', plate: 'MB 66 TX 412', plateType: 'com' as const, fuel: 'CNG', cap: 4, occ: 2 },
+        { kind: 'CITY COMMUTER', name: 'Twilight Cruiser', sub: 'Private commuter · inner avenue', plate: 'MB 99 PV 818', plateType: 'pvt' as const, fuel: 'Petrol', cap: 5, occ: 3 },
+      ];
       ringKeys.forEach((rk, idx) => {
         if (!sources[rk]) return;
+        const meta = streetMeta[idx];
         const carMid = new Model3D({ source: sources[rk] as any, castShadow: true });
         carMid.scale.set(0.32, 0.32, 0.32);
         this.trafficRoot.addChild(carMid);
         this.streetVehicles.push({
+          id: `mid-${idx}`,
           mesh: carMid,
           loop: MID_RING_POINTS,
           progress: idx / ringKeys.length,
           speed: idx % 2 === 0 ? 0.042 : -0.038,
           laneOffset: idx % 2 === 0 ? 0.65 : -0.65,
+          isRacer: false,
+          worldX: 0,
+          worldZ: 0,
+          distanceMeters: 4200 + idx * 890,
+          kind: meta.kind,
+          name: meta.name,
+          sub: meta.sub,
+          plate: meta.plate,
+          plateType: meta.plateType,
+          fuel: meta.fuel,
+          cap: meta.cap,
+          occ: meta.occ,
+          route: 'Mid-Ring · School ⇄ Grand Prix',
+          maxKmh: 58,
         });
 
         const carOuter = new Model3D({ source: sources[rk] as any, castShadow: true });
         carOuter.scale.set(0.32, 0.32, 0.32);
         this.trafficRoot.addChild(carOuter);
         this.streetVehicles.push({
+          id: `outer-${idx}`,
           mesh: carOuter,
           loop: OUTER_RING_POINTS,
           progress: (idx + 0.5) / ringKeys.length,
           speed: idx % 2 === 0 ? -0.024 : 0.026,
           laneOffset: idx % 2 === 0 ? -0.65 : 0.65,
+          isRacer: false,
+          worldX: 0,
+          worldZ: 0,
+          distanceMeters: 8100 + idx * 1120,
+          kind: meta.kind,
+          name: `${meta.name} II`,
+          sub: meta.sub,
+          plate: `${meta.plate.slice(0, -1)}${(idx + 5) % 10}`,
+          plateType: meta.plateType,
+          fuel: meta.fuel,
+          cap: meta.cap,
+          occ: Math.max(1, meta.occ - 1),
+          route: 'Outer Coastal Boulevard Loop',
+          maxKmh: 66,
         });
       });
     } catch {
@@ -1567,14 +1736,19 @@ export class CityHub3D {
       [-11.5, -23.2], [11.5, -23.2], [-11.5, 23.2], [11.5, 23.2],
     ];
     const poleMat = new Material3D({ baseColor: 0x334155, metallic: 0.65, roughness: 0.35 });
-    const bulbMat = new Material3D({ baseColor: 0xfef08a, metallic: 0.0, roughness: 0.2 });
+    this.bulbMat = new Material3D({
+      baseColor: 0xeee6d2,
+      metallic: 0.0,
+      roughness: 0.25,
+      emissive: { color: 0xffd27d, strength: 0 },
+    });
 
     for (const [x, z] of spots) {
       const pole = new Mesh3D({ geometry: createCylinderGeo(0.05, 0.07, 2.2, 8, 'y', true), material: poleMat, castShadow: true });
       pole.position.set(x, 1.1, z);
       this.view3d.root.addChild(pole);
 
-      const globe = new Mesh3D({ geometry: createSphereGeo(0.14, 10, 8), material: bulbMat });
+      const globe = new Mesh3D({ geometry: createSphereGeo(0.14, 10, 8), material: this.bulbMat });
       globe.position.set(x, 2.26, z);
       this.view3d.root.addChild(globe);
     }
@@ -1626,7 +1800,7 @@ export class CityHub3D {
   }
 
   private buildClouds(): void {
-    const cloudMat = new Material3D({ baseColor: 0xffffff, metallic: 0.0, roughness: 0.95 });
+    this.cloudMat = new Material3D({ baseColor: 0xfffdf7, metallic: 0.0, roughness: 0.95 });
     const positions: Array<[number, number, number, number]> = [
       [-28, 22.5, -18, 0.45],
       [10, 24.5, -24, 0.35],
@@ -1636,10 +1810,10 @@ export class CityHub3D {
     ];
     for (const [x, y, z, spd] of positions) {
       const g = new Container3D();
-      const s1 = new Mesh3D({ geometry: createSphereGeo(1.45, 12, 8), material: cloudMat });
-      const s2 = new Mesh3D({ geometry: createSphereGeo(1.05, 10, 8), material: cloudMat });
+      const s1 = new Mesh3D({ geometry: createSphereGeo(1.45, 12, 8), material: this.cloudMat });
+      const s2 = new Mesh3D({ geometry: createSphereGeo(1.05, 10, 8), material: this.cloudMat });
       s2.position.set(1.2, -0.1, 0.1);
-      const s3 = new Mesh3D({ geometry: createSphereGeo(0.95, 10, 8), material: cloudMat });
+      const s3 = new Mesh3D({ geometry: createSphereGeo(0.95, 10, 8), material: this.cloudMat });
       s3.position.set(-1.1, -0.15, -0.1);
       g.addChild(s1);
       g.addChild(s2);
@@ -1650,20 +1824,91 @@ export class CityHub3D {
     }
   }
 
+  setNight(night: boolean): void {
+    this.nightTarget = night ? 1 : 0;
+  }
+
+  private applyNightMix(t: number): void {
+    const bgHex = lerpHex(0xf4f0e8, 0x172036, t);
+    this.view3d.background = bgHex;
+    this.fogCfg.color = bgHex;
+    this.app.renderer.background.color = bgHex;
+
+    this.envHemi.skyColor = lerpHex(0xfff8ec, 0x4c6298, t);
+    this.envHemi.groundColor = lerpHex(0xe6d9c4, 0x18213a, t);
+    this.envHemi.intensity = 1.25 + (0.68 - 1.25) * t;
+
+    this.sun.color = lerpHex(0xfff2dd, 0xa8bcff, t);
+    this.sun.intensity = 2.45 + (0.72 - 2.45) * t;
+
+    this.fill.color = lerpHex(0xe2ecfa, 0x3b5284, t);
+    this.fill.intensity = 0.88 + (0.45 - 0.88) * t;
+
+    if (this.oceanMat) {
+      this.oceanMat.baseColor = lerpHex(0xa9c8da, 0x22385a, t);
+    }
+    if (this.bulbMat) {
+      this.bulbMat.baseColor = lerpHex(0xeee6d2, 0xffe6a8, t);
+      if (this.bulbMat.emissive) {
+        this.bulbMat.emissive.strength = t * 5.0;
+      }
+    }
+    if (this.cloudMat) {
+      this.cloudMat.baseColor = lerpHex(0xfffdf7, 0x3b4a6e, t);
+    }
+  }
+
   orbitBy(deltaX: number, deltaY: number): void {
-    this.focusZoomId = null;
+    this.tourAutoRotate = false;
     this.targetYaw -= deltaX * 0.0065;
     this.targetPitch = Math.max(0.24, Math.min(1.22, this.targetPitch + deltaY * 0.005));
   }
 
   zoomBy(delta: number): void {
-    this.focusZoomId = null;
     this.targetDist = Math.max(14, Math.min(95, this.targetDist + delta * 0.03));
   }
 
-  focusOnLandmark(id: CityLandmarkId | null): void {
+  zoomByFactor(factor: number): void {
+    this.targetDist = Math.max(14, Math.min(95, this.targetDist * factor));
+  }
+
+  panKeyboard(fwd: number, yawDelta: number, dt: number): void {
+    if (fwd !== 0) {
+      this.followVehicleId = null;
+      this.focusZoomId = null;
+      this.tourAutoRotate = false;
+      const fx = -Math.sin(this.orbitYaw);
+      const fz = -Math.cos(this.orbitYaw);
+      const speed = Math.max(16, this.orbitDist * 0.45) * dt * fwd;
+      this.targetLook.x = Math.max(-58, Math.min(46, this.targetLook.x + fx * speed));
+      this.targetLook.z = Math.max(-46, Math.min(46, this.targetLook.z + fz * speed));
+    }
+    if (yawDelta !== 0) {
+      this.tourAutoRotate = false;
+      this.targetYaw += yawDelta * dt * 1.1;
+    }
+  }
+
+  resetCamera(): void {
+    this.focusZoomId = null;
+    this.selectedId = null;
+    this.tourAutoRotate = false;
+    this.followVehicleId = null;
+    this.targetLook.set(-3.0, 1.5, 0.0);
+    this.targetDist = 60.0;
+    this.targetPitch = 0.58;
+    this.targetYaw = -0.52;
+  }
+
+  focusOnLandmark(
+    id: CityLandmarkId | null,
+    opts?: { tour?: boolean; offsetForPanel?: boolean },
+  ): void {
     this.focusZoomId = id;
+    this.selectedId = id;
+    this.followVehicleId = null;
     if (!id) {
+      this.tourAutoRotate = false;
       this.targetLook.set(-3.0, 1.5, 0.0);
       this.targetDist = 60.0;
       this.targetPitch = 0.58;
@@ -1671,13 +1916,127 @@ export class CityHub3D {
     }
     const lm = this.landmarks.find((l) => l.id === id);
     if (!lm) return;
-    this.targetLook.set(lm.x, 1.2, lm.z);
-    this.targetDist = 15.5;
-    this.targetPitch = 0.56;
+    this.tourAutoRotate = Boolean(opts?.tour);
+    const offset = opts?.offsetForPanel ? 2.6 : 0;
+    const rx = Math.cos(this.targetYaw) * offset;
+    const rz = -Math.sin(this.targetYaw) * offset;
+    this.targetLook.set(lm.x + rx, 1.2, lm.z + rz);
+    this.targetDist = opts?.tour ? 16.0 : 21.0;
+    this.targetPitch = opts?.tour ? 0.48 : 0.56;
+  }
+
+  setTourAutoRotate(on: boolean): void {
+    this.tourAutoRotate = on;
   }
 
   setHoveredLandmark(id: CityLandmarkId | null): void {
     this.hoveredId = id;
+  }
+
+  setSelectedLandmark(id: CityLandmarkId | null): void {
+    this.selectedId = id;
+  }
+
+  setHighlightedIds(ids: CityLandmarkId[] | null): void {
+    this.highlightedIds = ids ? new Set(ids) : null;
+  }
+
+  getLandmarkScreenPositions(): LandmarkScreenPos[] {
+    const out: LandmarkScreenPos[] = [];
+    for (const lm of this.landmarks) {
+      const p = this.view3d.worldToScreen({ x: lm.x, y: lm.maxY + 1.15, z: lm.z }, this.screenOut);
+      if (!p) {
+        out.push({ id: lm.id, x: 0, y: 0, visible: false });
+      } else {
+        out.push({ id: lm.id, x: p.x, y: p.y, visible: true });
+      }
+    }
+    return out;
+  }
+
+  private getAllVehicles(): LoopVehicle[] {
+    return [...this.streetVehicles, ...this.trackRacers];
+  }
+
+  getNextVehicleId(currentId: string | null): string | null {
+    const all = this.getAllVehicles();
+    if (!all.length) return null;
+    if (!currentId) return all[0].id;
+    const idx = all.findIndex((v) => v.id === currentId);
+    return all[(idx + 1) % all.length].id;
+  }
+
+  selectVehicle(id: string | null): void {
+    this.selectedVehicleId = id;
+    if (!id) {
+      this.followVehicleId = null;
+      if (this.vehicleRingMesh) this.vehicleRingMesh.visible = false;
+      return;
+    }
+    if (this.vehicleRingMesh) this.vehicleRingMesh.visible = true;
+  }
+
+  setFollowVehicle(id: string | null): void {
+    this.followVehicleId = id;
+    if (id) {
+      this.focusZoomId = null;
+      this.tourAutoRotate = false;
+      this.targetDist = Math.min(this.targetDist, 22);
+      this.targetPitch = Math.min(this.targetPitch, 0.58);
+    }
+  }
+
+  getVehicleTelemetry(id: string): CityVehicleTelemetry | null {
+    const v = this.getAllVehicles().find((item) => item.id === id);
+    if (!v) return null;
+    const speedFactor = Math.abs(v.speed);
+    const speedKmh = v.isRacer
+      ? Math.round(105 + speedFactor * 320)
+      : Math.round(28 + speedFactor * 520);
+    return {
+      id: v.id,
+      kind: v.kind,
+      name: v.name,
+      sub: v.sub,
+      plate: v.plate,
+      plateType: v.plateType,
+      fuel: v.fuel,
+      cap: v.cap,
+      occ: v.occ,
+      route: v.route,
+      road: describeRoadAt(v.worldX, v.worldZ, v.isRacer),
+      status: v.isRacer ? 'Racing' : 'Moving',
+      statusCls: '',
+      speedKmh,
+      maxKmh: v.maxKmh,
+      distanceMeters: Math.round(v.distanceMeters),
+    };
+  }
+
+  pickAt(clientX: number, clientY: number): CityPickResult {
+    const ray = this.getRay(clientX, clientY);
+    if (!ray) return null;
+
+    let bestVehicle: { id: string; t: number } | null = null;
+    for (const v of this.getAllVehicles()) {
+      for (const yTest of [0.35, 0.85]) {
+        if (Math.abs(ray.dy) < 1e-5) continue;
+        const t = (yTest - ray.oy) / ray.dy;
+        if (t <= 0) continue;
+        const hx = ray.ox + ray.dx * t;
+        const hz = ray.oz + ray.dz * t;
+        const d = Math.hypot(hx - v.worldX, hz - v.worldZ);
+        if (d <= 1.35 && (!bestVehicle || t < bestVehicle.t)) {
+          bestVehicle = { id: v.id, t };
+        }
+      }
+    }
+    if (bestVehicle) {
+      return { type: 'vehicle', id: bestVehicle.id };
+    }
+
+    const lm = this.pickLandmarkAt(clientX, clientY);
+    return lm ? { type: 'landmark', id: lm } : null;
   }
 
   pickLandmarkAt(clientX: number, clientY: number): CityLandmarkId | null {
@@ -1765,8 +2124,55 @@ export class CityHub3D {
   private update(dt: number): void {
     this.elapsed += dt;
 
-    if (!this.focusZoomId) {
-      this.targetYaw += dt * 0.022;
+    if (Math.abs(this.nightMix - this.nightTarget) > 0.001) {
+      const step = Math.min(1, dt * 2.8);
+      this.nightMix += (this.nightTarget - this.nightMix) * step;
+      if (Math.abs(this.nightMix - this.nightTarget) < 0.002) {
+        this.nightMix = this.nightTarget;
+      }
+      this.applyNightMix(this.nightMix);
+    }
+
+    if (this.tourAutoRotate) {
+      this.targetYaw += dt * 0.32;
+    } else if (!this.focusZoomId && !this.followVehicleId) {
+      this.targetYaw += dt * 0.018;
+    }
+
+    for (const r of this.trackRacers) {
+      r.progress = (r.progress + r.speed * dt) % 1;
+      const pose = sampleLoop(r.loop, r.progress, r.laneOffset);
+      r.mesh.position.set(pose.x, 0.0, pose.z);
+      _q.setFromAxisAngle(_yAxis, pose.yaw);
+      r.mesh.quaternion.copyFrom(_q);
+      r.worldX = TRACK_X - LOOP_CX * TRACK_SCALE + pose.x * TRACK_SCALE;
+      r.worldZ = TRACK_Z - LOOP_CZ * TRACK_SCALE + pose.z * TRACK_SCALE;
+      r.distanceMeters += Math.abs(r.speed) * 42 * dt;
+    }
+
+    for (const c of this.streetVehicles) {
+      c.progress = (c.progress + c.speed * dt + 1) % 1;
+      const pose = sampleLoop(c.loop, c.progress, c.laneOffset);
+      c.mesh.position.set(pose.x, 0.06, pose.z);
+      const yaw = c.speed >= 0 ? pose.yaw : pose.yaw + Math.PI;
+      _q.setFromAxisAngle(_yAxis, yaw);
+      c.mesh.quaternion.copyFrom(_q);
+      c.worldX = pose.x;
+      c.worldZ = pose.z;
+      c.distanceMeters += Math.abs(c.speed) * 210 * dt;
+    }
+
+    if (this.selectedVehicleId && this.vehicleRingMesh) {
+      const sel = this.getAllVehicles().find((v) => v.id === this.selectedVehicleId);
+      if (sel) {
+        this.vehicleRingMesh.visible = true;
+        this.vehicleRingMesh.position.set(sel.worldX, 0.14, sel.worldZ);
+        const pulse = 1.0 + Math.sin(this.elapsed * 5) * 0.12;
+        this.vehicleRingMesh.scale.set(pulse, 1, pulse);
+        if (this.followVehicleId === sel.id) {
+          this.targetLook.set(sel.worldX, 0.8, sel.worldZ);
+        }
+      }
     }
 
     this.updateCamera(dt);
@@ -1833,31 +2239,18 @@ export class CityHub3D {
       b.root.scale.set(squish, 1 / squish, squish);
     }
 
-    for (const r of this.trackRacers) {
-      r.progress = (r.progress + r.speed * dt) % 1;
-      const pose = sampleLoop(r.loop, r.progress, r.laneOffset);
-      r.mesh.position.set(pose.x, 0.0, pose.z);
-      _q.setFromAxisAngle(_yAxis, pose.yaw);
-      r.mesh.quaternion.copyFrom(_q);
-    }
-
-    for (const c of this.streetVehicles) {
-      c.progress = (c.progress + c.speed * dt + 1) % 1;
-      const pose = sampleLoop(c.loop, c.progress, c.laneOffset);
-      c.mesh.position.set(pose.x, 0.06, pose.z);
-      const yaw = c.speed >= 0 ? pose.yaw : pose.yaw + Math.PI;
-      _q.setFromAxisAngle(_yAxis, yaw);
-      c.mesh.quaternion.copyFrom(_q);
-    }
-
     for (const cl of this.clouds) {
       cl.mesh.position.x += cl.speed * dt;
       if (cl.mesh.position.x > 52) cl.mesh.position.x = -56;
     }
 
     for (const lm of this.landmarks) {
-      const active = this.hoveredId === lm.id || this.focusZoomId === lm.id;
-      const s = active ? 1.06 + Math.sin(this.elapsed * 7) * 0.04 : 1.0 + Math.sin(this.elapsed * 2.5) * 0.015;
+      const active =
+        this.hoveredId === lm.id ||
+        this.selectedId === lm.id ||
+        this.focusZoomId === lm.id ||
+        (this.highlightedIds ? this.highlightedIds.has(lm.id) : false);
+      const s = active ? 1.08 + Math.sin(this.elapsed * 7) * 0.045 : 1.0 + Math.sin(this.elapsed * 2.5) * 0.015;
       lm.ringMesh.scale.set(s, 1, s);
     }
   }
