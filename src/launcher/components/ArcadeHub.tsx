@@ -65,6 +65,16 @@ export default function ArcadeHub() {
   const exploreRef = useRef<HTMLDivElement>(null);
   const dropRef = useRef<HTMLDivElement>(null);
   const keysRef = useRef<Record<string, boolean>>({});
+  const sketchCanvasRef = useRef<HTMLCanvasElement>(null);
+  const sketchDrawingRef = useRef(false);
+  const sketchStrokesRef = useRef<
+    Array<{ color: string; width: number; points: Array<{ x: number; y: number }> }>
+  >([]);
+  const activeStrokeRef = useRef<{
+    color: string;
+    width: number;
+    points: Array<{ x: number; y: number }>;
+  } | null>(null);
 
   const [activeGame, setActiveGame] = useState<ActiveGame>(() => {
     try {
@@ -92,6 +102,10 @@ export default function ArcadeHub() {
   const [followVehicle, setFollowVehicle] = useState(false);
   const [vehicleTelemetry, setVehicleTelemetry] = useState<CityVehicleTelemetry | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
+  const [sketchMode, setSketchMode] = useState(false);
+  const [sketchColor, setSketchColor] = useState<string>("#292929");
+  const [sketchWidth, setSketchWidth] = useState<number>(2.5);
+  const [sketchCount, setSketchCount] = useState<number>(0);
   const [knobStyle, setKnobStyle] = useState<{ width: number; x: number }>({ width: 72, x: 0 });
   const [tip, setTip] = useState<TipState>({
     visible: false,
@@ -385,6 +399,91 @@ export default function ArcadeHub() {
     return () => window.clearInterval(id);
   }, [selectedVehicleId, activeGame]);
 
+  // Redraw interactive ink sketch canvas cleanly on resize or stroke updates
+  const redrawSketch = useCallback(() => {
+    const c = sketchCanvasRef.current;
+    if (!c) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const drawStroke = (s: { color: string; width: number; points: Array<{ x: number; y: number }> }) => {
+      if (s.points.length === 0) return;
+      ctx.strokeStyle = s.color === "#292929" && isNight ? "#EDE8DC" : s.color;
+      ctx.lineWidth = s.width;
+      ctx.beginPath();
+      if (s.points.length === 1) {
+        ctx.arc(s.points[0].x, s.points[0].y, s.width * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.fill();
+        return;
+      }
+      ctx.moveTo(s.points[0].x, s.points[0].y);
+      for (let i = 1; i < s.points.length - 1; i++) {
+        const mx = (s.points[i].x + s.points[i + 1].x) * 0.5;
+        const my = (s.points[i].y + s.points[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(s.points[i].x, s.points[i].y, mx, my);
+      }
+      const last = s.points[s.points.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+    };
+
+    for (const s of sketchStrokesRef.current) drawStroke(s);
+    if (activeStrokeRef.current) drawStroke(activeStrokeRef.current);
+  }, [isNight]);
+
+  useEffect(() => {
+    if (activeGame !== "menu") return;
+    redrawSketch();
+    window.addEventListener("resize", redrawSketch);
+    return () => window.removeEventListener("resize", redrawSketch);
+  }, [activeGame, redrawSketch]);
+
+  const handleSketchUndo = useCallback(() => {
+    if (!sketchStrokesRef.current.length) return;
+    sketchStrokesRef.current.pop();
+    setSketchCount(sketchStrokesRef.current.length);
+    redrawSketch();
+  }, [redrawSketch]);
+
+  const handleSketchClear = useCallback(() => {
+    sketchStrokesRef.current = [];
+    activeStrokeRef.current = null;
+    setSketchCount(0);
+    redrawSketch();
+  }, [redrawSketch]);
+
+  const handleSketchSave = useCallback(() => {
+    const sceneCanvas = canvasRef.current;
+    const inkCanvas = sketchCanvasRef.current;
+    if (!sceneCanvas || !inkCanvas) return;
+    const out = document.createElement("canvas");
+    out.width = sceneCanvas.width;
+    out.height = sceneCanvas.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = isNight ? "#172036" : "#F4F0E8";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(sceneCanvas, 0, 0, out.width, out.height);
+    ctx.drawImage(inkCanvas, 0, 0, out.width, out.height);
+    const link = document.createElement("a");
+    link.download = "mini-battle-city-sketch.png";
+    link.href = out.toDataURL("image/png");
+    link.click();
+    showToast("Saved city sketch PNG");
+  }, [isNight, showToast]);
+
   // Global keyboard shortcuts matching noviraj.com
   useEffect(() => {
     if (activeGame !== "menu") return;
@@ -396,7 +495,8 @@ export default function ArcadeHub() {
         e.preventDefault();
       }
       if (k === "escape") {
-        if (aboutOpen) setAboutOpen(false);
+        if (sketchMode) setSketchMode(false);
+        else if (aboutOpen) setAboutOpen(false);
         else if (dropOpen) setDropOpen(false);
         else if (exploreOpen) setExploreOpen(false);
         else if (selectedVehicleId) closeVehicle();
@@ -436,6 +536,7 @@ export default function ArcadeHub() {
     exploreOpen,
     selectedVehicleId,
     selectedLandmark,
+    sketchMode,
     isNight,
     closeVehicle,
     deselectDistrict,
@@ -599,6 +700,91 @@ export default function ArcadeHub() {
         onWheel={handleWheel}
       />
 
+      {/* Interactive Fountain-Pen Sketch Overlay */}
+      <canvas
+        ref={sketchCanvasRef}
+        className={`city-sketch-canvas${sketchMode ? " active" : ""}`}
+        aria-label="Sketch annotations overlay"
+        onPointerDown={(e) => {
+          if (!sketchMode) return;
+          sketchDrawingRef.current = true;
+          activeStrokeRef.current = {
+            color: sketchColor,
+            width: sketchWidth,
+            points: [{ x: e.clientX, y: e.clientY }],
+          };
+          redrawSketch();
+        }}
+        onPointerMove={(e) => {
+          if (!sketchMode || !sketchDrawingRef.current || !activeStrokeRef.current) return;
+          activeStrokeRef.current.points.push({ x: e.clientX, y: e.clientY });
+          redrawSketch();
+        }}
+        onPointerUp={() => {
+          if (!sketchDrawingRef.current) return;
+          sketchDrawingRef.current = false;
+          if (activeStrokeRef.current && activeStrokeRef.current.points.length > 0) {
+            sketchStrokesRef.current.push(activeStrokeRef.current);
+            setSketchCount(sketchStrokesRef.current.length);
+          }
+          activeStrokeRef.current = null;
+          redrawSketch();
+        }}
+        onPointerCancel={() => {
+          sketchDrawingRef.current = false;
+          activeStrokeRef.current = null;
+        }}
+      />
+
+      {sketchMode && (
+        <div className="city-sketch-bar" role="toolbar" aria-label="Sketch tools">
+          {[
+            { color: "#292929", title: "Ink" },
+            { color: "#D98B70", title: "Terracotta" },
+            { color: "#8EAD83", title: "Sage" },
+            { color: "#E7C96D", title: "Sun" },
+          ].map((sw) => (
+            <button
+              key={sw.color}
+              className={`city-swatch${sketchColor === sw.color ? " on" : ""}`}
+              style={{ background: sw.color === "#292929" && isNight ? "#EDE8DC" : sw.color }}
+              title={sw.title}
+              aria-label={sw.title}
+              onClick={() => setSketchColor(sw.color)}
+            />
+          ))}
+          <span className="city-sketch-sep" />
+          <button
+            className={`city-sketch-btn${sketchWidth === 2.5 ? " on" : ""}`}
+            onClick={() => setSketchWidth(2.5)}
+          >
+            Fine
+          </button>
+          <button
+            className={`city-sketch-btn${sketchWidth === 6 ? " on" : ""}`}
+            onClick={() => setSketchWidth(6)}
+          >
+            Brush
+          </button>
+          <span className="city-sketch-sep" />
+          <button className="city-sketch-btn" onClick={handleSketchUndo} disabled={sketchCount === 0}>
+            Undo
+          </button>
+          <button className="city-sketch-btn" onClick={handleSketchClear} disabled={sketchCount === 0}>
+            Clear
+          </button>
+          <button className="city-sketch-btn" onClick={handleSketchSave}>
+            Save
+          </button>
+          <button
+            className="city-sketch-btn on"
+            onClick={() => setSketchMode(false)}
+          >
+            Done
+          </button>
+        </div>
+      )}
+
       {/* Editorial Intro Loader */}
       <div className={`city-loader${cityReady ? " gone" : ""}`}>
         <div className="city-loader-box">
@@ -714,6 +900,24 @@ export default function ArcadeHub() {
               🌙 <span className="lbl">NIGHT</span>
             </button>
           </div>
+
+          <button
+            className={`city-icon-btn${sketchMode ? " on" : ""}`}
+            title="Sketch on city"
+            aria-label="Sketch on city"
+            aria-pressed={sketchMode}
+            onClick={() => {
+              GtaAudio.playTabSwitch();
+              const next = !sketchMode;
+              setSketchMode(next);
+              showToast(next ? "Sketch mode · draw on the paper map" : "Orbit mode restored");
+            }}
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </button>
 
           <button
             className="city-icon-btn"
@@ -881,6 +1085,9 @@ export default function ArcadeHub() {
               <span>{selectedMeta.catLabel}</span>
             </div>
             <h2 className="city-p-title">{selectedMeta.name}</h2>
+            <svg className="city-sketch-svg-rule" viewBox="0 0 300 8" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 4 Q 75 1, 150 4 T 300 4" />
+            </svg>
             <div className="expand">
               <div className="city-p-sub">{selectedMeta.sub}</div>
               <p className="city-p-desc">{selectedMeta.desc}</p>

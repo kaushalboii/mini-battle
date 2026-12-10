@@ -372,6 +372,12 @@
   border-color: var(--line-strong);
 }
 
+.city-icon-btn.on {
+  background: var(--terra);
+  border-color: var(--terra);
+  color: #FFFDF7;
+}
+
 .city-icon-btn svg {
   width: 18px;
   height: 18px;
@@ -1481,8 +1487,116 @@
   transform: translateY(-2px);
 }
 
+/* ---------- Interactive Sketch Canvas & Toolbar ---------- */
+.city-sketch-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.city-sketch-canvas.active {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.city-sketch-bar {
+  position: fixed;
+  z-index: 26;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  animation: city-sketch-in 0.3s var(--ease);
+}
+
+@keyframes city-sketch-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.city-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s;
+}
+
+.city-swatch.on {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 2px var(--card-solid), 0 0 0 3.5px var(--fg);
+}
+
+.city-sketch-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+
+.city-sketch-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: background 0.2s, color 0.2s;
+}
+
+.city-sketch-btn:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+
+.city-sketch-btn.on {
+  background: var(--fg);
+  color: var(--paper);
+}
+
+.city-hub-root.night .city-sketch-btn.on {
+  color: #172036;
+}
+
+.city-sketch-svg-rule {
+  width: 100%;
+  height: 8px;
+  margin-top: 10px;
+  display: block;
+  stroke: var(--line-strong);
+  fill: none;
+  stroke-width: 1.1;
+  opacity: 0.38;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
+  .city-sketch-bar {
+    top: auto;
+    bottom: 76px;
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+  }
   .city-hub-root {
     --pad: 18px;
   }

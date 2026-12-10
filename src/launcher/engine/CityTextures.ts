@@ -9,6 +9,23 @@ function makeCanvas(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, 
   return Texture.from(canvas);
 }
 
+const INK = '#292929';
+const INK_SOFT = 'rgba(41, 41, 41, 0.36)';
+const INK_FAINT = 'rgba(41, 41, 41, 0.16)';
+
+function sketchRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, over = 3): void {
+  ctx.beginPath();
+  ctx.moveTo(x - over, y);
+  ctx.lineTo(x + w + over, y);
+  ctx.moveTo(x - over, y + h);
+  ctx.lineTo(x + w + over, y + h);
+  ctx.moveTo(x, y - over);
+  ctx.lineTo(x, y + h + over);
+  ctx.moveTo(x + w, y - over);
+  ctx.lineTo(x + w, y + h + over);
+  ctx.stroke();
+}
+
 export interface CityTextureSet {
   brickSchool: Texture;
   roofTiles: Texture;
@@ -40,157 +57,233 @@ export interface CityTextureSet {
 }
 
 export function createCityTextures(): CityTextureSet {
-  // 1. Weathered Red Brick + Classic School Windows (matches school_classroom.glb warmth)
+  // 1. Hand-drawn Terracotta Brick + Cream Trim Schoolhouse
   const brickSchool = makeCanvas(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#9a3b26';
+    ctx.fillStyle = '#D98B70';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle brick courses
-    const bh = 24;
-    const bw = 48;
+    // Subtle watercolor wash bands
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.12)';
+    ctx.fillRect(0, 40, w, 120);
+    ctx.fillRect(0, 290, w, 100);
+
+    // Hand-drawn ink brick courses
+    ctx.strokeStyle = INK_SOFT;
+    ctx.lineWidth = 2;
+    const bh = 28;
+    const bw = 56;
     for (let row = 0; row * bh < h; row++) {
+      const y = row * bh;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
       const offset = (row % 2) * (bw * 0.5);
-      for (let col = -1; col * bw < w; col++) {
-        const shade = ((row * 7 + col * 13) % 5) * 6 - 12;
-        ctx.fillStyle = `rgb(${154 + shade}, ${59 + Math.round(shade * 0.4)}, ${38 + Math.round(shade * 0.3)})`;
-        ctx.fillRect(col * bw + offset + 2, row * bh + 2, bw - 4, bh - 4);
+      for (let col = 0; col * bw < w; col++) {
+        if ((row + col) % 3 === 0) continue;
+        const x = col * bw + offset;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + bh);
+        ctx.stroke();
       }
     }
 
-    // Stone trim band
-    ctx.fillStyle = '#e7dcc8';
+    // Cream stone trim bands with ink rule
+    ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(0, 0, w, 28);
     ctx.fillRect(0, h * 0.48, w, 22);
     ctx.fillRect(0, h - 26, w, 26);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 28);
+    ctx.lineTo(w, 28);
+    ctx.moveTo(0, h * 0.48);
+    ctx.lineTo(w, h * 0.48);
+    ctx.moveTo(0, h * 0.48 + 22);
+    ctx.lineTo(w, h * 0.48 + 22);
+    ctx.moveTo(0, h - 26);
+    ctx.lineTo(w, h - 26);
+    ctx.stroke();
 
-    // Warm classroom windows
+    // Ink-framed classroom windows with sky & warm paper wash
     const cols = [64, 196, 328];
     const rows = [62, 294];
     for (const wx of cols) {
       for (const wy of rows) {
-        ctx.fillStyle = '#f3ead8';
+        ctx.fillStyle = '#FFFDF7';
         ctx.fillRect(wx - 8, wy - 8, 108, 138);
-        ctx.fillStyle = '#2d4a5e';
+        ctx.fillStyle = '#B9D0DC';
         ctx.fillRect(wx, wy, 92, 122);
-        // Warm interior glow
-        const grad = ctx.createLinearGradient(wx, wy, wx, wy + 122);
-        grad.addColorStop(0, '#7ec8e3');
-        grad.addColorStop(0.55, '#fde68a');
-        grad.addColorStop(1, '#f59e0b');
-        ctx.globalAlpha = 0.72;
-        ctx.fillStyle = grad;
-        ctx.fillRect(wx + 4, wy + 4, 84, 114);
-        ctx.globalAlpha = 1;
-        // Mullions
-        ctx.fillStyle = '#f3ead8';
-        ctx.fillRect(wx + 44, wy, 4, 122);
-        ctx.fillRect(wx, wy + 59, 92, 4);
+
+        // Diagonal ink reflection stroke
+        ctx.strokeStyle = 'rgba(255, 253, 247, 0.72)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(wx + 12, wy + 52);
+        ctx.lineTo(wx + 52, wy + 12);
+        ctx.stroke();
+
+        // Ink frame & mullions
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
+        sketchRect(ctx, wx, wy, 92, 122, 4);
+        ctx.beginPath();
+        ctx.moveTo(wx + 46, wy);
+        ctx.lineTo(wx + 46, wy + 122);
+        ctx.moveTo(wx, wy + 61);
+        ctx.lineTo(wx + 92, wy + 61);
+        ctx.stroke();
       }
     }
   });
 
-  // 2. Terracotta Roof Shingles
+  // 2. Ink-Hatched Terracotta Roof Shingles
   const roofTiles = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#7c2d12';
+    ctx.fillStyle = '#C97F67';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 20) {
-      for (let x = 0; x < w; x += 28) {
-        const shift = ((y / 20) % 2) * 14;
-        const delta = ((x + y) % 3) * 8 - 8;
-        ctx.fillStyle = `rgb(${135 + delta}, ${48 + delta}, ${24 + delta})`;
-        ctx.fillRect(x + shift + 1, y + 1, 26, 17);
+    ctx.strokeStyle = INK_SOFT;
+    ctx.lineWidth = 2;
+    for (let y = 0; y < h; y += 22) {
+      const shift = ((y / 22) % 2) * 14;
+      for (let x = -14; x < w + 14; x += 28) {
+        ctx.beginPath();
+        ctx.arc(x + shift + 14, y, 14, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
       }
     }
   });
 
-  // 3. Natural Park Grass Turf
+  // 3. Sage Watercolor Lawn with Ink Grass Tufts
   const grassTurf = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#5c913b';
+    ctx.fillStyle = '#C9D8B6';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) {
+
+    // Soft watercolor blotches
+    for (let i = 0; i < 45; i++) {
       const x = (i * 73) % w;
       const y = (i * 137) % h;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(132, 204, 22, 0.22)' : 'rgba(21, 128, 61, 0.22)';
-      ctx.fillRect(x, y, 6, 6);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(142, 173, 131, 0.28)' : 'rgba(244, 240, 232, 0.25)';
+      ctx.beginPath();
+      ctx.arc(x, y, 18 + (i % 4) * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hand-drawn ink grass tufts & stipples
+    ctx.strokeStyle = 'rgba(41, 41, 41, 0.26)';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 75; i++) {
+      const x = (i * 97 + 19) % w;
+      const y = (i * 59 + 11) % h;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 3, y - 6);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 2, y - 7);
+      ctx.stroke();
     }
   });
 
-  // 4. Sandstone Plaza Paving Tiles
+  // 4. Warm Paper Sidewalk & Plaza Stone with Sketchy Ink Joints
   const plazaStone = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#d6cfc2';
+    ctx.fillStyle = '#E9E4D9';
     ctx.fillRect(0, 0, w, h);
     const sz = 32;
+    ctx.strokeStyle = 'rgba(41, 41, 41, 0.24)';
+    ctx.lineWidth = 1.4;
     for (let y = 0; y < h; y += sz) {
       for (let x = 0; x < w; x += sz) {
-        const v = (((x / sz) * 5 + (y / sz) * 3) % 4) * 5 - 8;
-        ctx.fillStyle = `rgb(${216 + v}, ${208 + v}, ${194 + v})`;
-        ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
+        const v = (((x / sz) * 5 + (y / sz) * 3) % 3) * 4 - 4;
+        ctx.fillStyle = `rgb(${233 + v}, ${228 + v}, ${217 + v})`;
+        ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2);
+        ctx.strokeRect(x, y, sz, sz);
       }
     }
   });
 
-  // 5. Realistic Asphalt Road
+  // 5. Drafting-Paper Warm Stone Road (#D9D5CE matching noviraj.com)
   const roadAsphalt = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#D9D5CE';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 650; i++) {
       const x = (i * 97) % w;
       const y = (i * 53) % h;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
-      ctx.fillRect(x, y, 3, 3);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 253, 247, 0.28)' : 'rgba(41, 41, 41, 0.06)';
+      ctx.fillRect(x, y, 3, 2);
+    }
+    // Delicate ink curb-hatch texture
+    ctx.strokeStyle = INK_FAINT;
+    ctx.lineWidth = 1.5;
+    for (let y = 12; y < h; y += 28) {
+      ctx.beginPath();
+      ctx.moveTo(4, y);
+      ctx.lineTo(14, y + 4);
+      ctx.moveTo(w - 14, y + 4);
+      ctx.lineTo(w - 4, y);
+      ctx.stroke();
     }
   });
 
-  // 6. Vintage Town Clock Face
+  // 6. Hand-Drawn Vintage Clock Dial
   const clockDial = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#fefce8';
+    ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 108, 0, Math.PI * 2);
+    ctx.arc(w / 2, h / 2, 106, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 96, 0, Math.PI * 2);
     ctx.stroke();
 
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       ctx.beginPath();
-      ctx.moveTo(w / 2 + Math.cos(a) * 86, h / 2 + Math.sin(a) * 86);
-      ctx.lineTo(w / 2 + Math.cos(a) * 100, h / 2 + Math.sin(a) * 100);
-      ctx.lineWidth = 5;
+      ctx.moveTo(w / 2 + Math.cos(a) * 82, h / 2 + Math.sin(a) * 82);
+      ctx.lineTo(w / 2 + Math.cos(a) * 96, h / 2 + Math.sin(a) * 96);
+      ctx.lineWidth = i % 3 === 0 ? 5 : 2.5;
       ctx.stroke();
     }
     ctx.beginPath();
     ctx.moveTo(w / 2, h / 2);
-    ctx.lineTo(w / 2, h / 2 - 64);
+    ctx.lineTo(w / 2, h / 2 - 62);
     ctx.moveTo(w / 2, h / 2);
-    ctx.lineTo(w / 2 + 48, h / 2 + 12);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#0f172a';
+    ctx.lineTo(w / 2 + 46, h / 2 + 12);
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
     ctx.stroke();
   });
 
-  // 7. Ball Guys Yellow/Black Diagonal Hazard Rim
+  // 7. Sunburst & Ink Diagonal Hazard Rim
   const hazardStripe = makeCanvas(256, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = '#E7C96D';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = INK;
     for (let x = -64; x < w + 64; x += 48) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x + 24, 0);
-      ctx.lineTo(x + 56, h);
+      ctx.lineTo(x + 22, 0);
+      ctx.lineTo(x + 54, h);
       ctx.lineTo(x + 32, h);
       ctx.closePath();
       ctx.fill();
     }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
   });
 
-  // 8. Four Architectural City Building Facades (matching realistic classroom palette)
+  // 8. Four Pastel Ink-Illustrated Building Facades
   const facadeConfigs = [
-    { wall: '#d6a87c', trim: '#f5ebe0', win: '#3b5978', glow: '#fde68a', awning: '#b91c1c' }, // Warm sandstone cafe
-    { wall: '#94a3b8', trim: '#e2e8f0', win: '#1e3a5f', glow: '#bae6fd', awning: '#0369a1' }, // Civic office building
-    { wall: '#c97b63', trim: '#fef3c7', win: '#2c4257', glow: '#fed7aa', awning: '#15803d' }, // Terracotta apartments
-    { wall: '#819ca9', trim: '#f1f5f9', win: '#243b53', glow: '#fef08a', awning: '#7c2d12' }, // Stationery & bookshop
+    { wall: '#FFFDF7', trim: '#F4EBDC', win: '#B9D0DC', glow: '#E7C96D', awning: '#D98B70' },
+    { wall: '#DCE8EE', trim: '#FFFDF7', win: '#A9C8DA', glow: '#FFFDF7', awning: '#292929' },
+    { wall: '#F2E3B5', trim: '#FFFDF7', win: '#B9D0DC', glow: '#D98B70', awning: '#8EAD83' },
+    { wall: '#EFCDBE', trim: '#FFFDF7', win: '#B9D0DC', glow: '#F2E3B5', awning: '#C97F67' },
   ];
 
   const facades = facadeConfigs.map((cfg) =>
@@ -198,10 +291,14 @@ export function createCityTextures(): CityTextureSet {
       ctx.fillStyle = cfg.wall;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle plaster/stone horizontal joints
-      ctx.fillStyle = 'rgba(0,0,0,0.06)';
-      for (let y = 0; y < h; y += 32) {
-        ctx.fillRect(0, y, w, 2);
+      // Hand-drawn horizontal stone/plaster ink rules
+      ctx.strokeStyle = INK_FAINT;
+      ctx.lineWidth = 1.5;
+      for (let y = 32; y < h; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
       }
 
       // Ground-floor shopfront
@@ -210,70 +307,84 @@ export function createCityTextures(): CityTextureSet {
       ctx.fillStyle = cfg.win;
       ctx.fillRect(22, h - 92, 96, 74);
       ctx.fillRect(138, h - 92, 96, 74);
-      // Awning stripe
+
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      sketchRect(ctx, 22, h - 92, 96, 74, 3);
+      sketchRect(ctx, 138, h - 92, 96, 74, 3);
+
+      // Striped ink awning
       ctx.fillStyle = cfg.awning;
       ctx.fillRect(10, h - 118, w - 20, 22);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(10, h - 118, w - 20, 22);
+      for (let ax = 28; ax < w - 20; ax += 20) {
+        ctx.beginPath();
+        ctx.moveTo(ax, h - 118);
+        ctx.lineTo(ax, h - 96);
+        ctx.stroke();
+      }
 
-      // Upper floor framed windows (3 floors x 3 cols)
+      // Upper floor ink-framed windows
       for (let row = 0; row < 3; row++) {
         const wy = 34 + row * 116;
         for (let col = 0; col < 3; col++) {
           const wx = 26 + col * 74;
           ctx.fillStyle = cfg.trim;
           ctx.fillRect(wx - 4, wy - 4, 58, 76);
-          ctx.fillStyle = cfg.win;
+          ctx.fillStyle = (row + col) % 2 === 0 ? cfg.glow : cfg.win;
           ctx.fillRect(wx, wy, 50, 68);
-          if ((row + col) % 2 === 0) {
-            ctx.globalAlpha = 0.6;
-            ctx.fillStyle = cfg.glow;
-            ctx.fillRect(wx + 4, wy + 4, 42, 60);
-            ctx.globalAlpha = 1;
-          }
-          ctx.fillStyle = cfg.trim;
-          ctx.fillRect(wx + 23, wy, 4, 68);
-          ctx.fillRect(wx, wy + 32, 50, 4);
+
+          // Sketchy ink window border + crossbars
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.5;
+          sketchRect(ctx, wx, wy, 50, 68, 3);
+          ctx.beginPath();
+          ctx.moveTo(wx + 25, wy);
+          ctx.lineTo(wx + 25, wy + 68);
+          ctx.moveTo(wx, wy + 34);
+          ctx.lineTo(wx + 50, wy + 34);
+          ctx.stroke();
         }
       }
     }),
   );
 
-  // 9. Living Cartoon-Eyed Ball Guys Sphere Textures
-  const ballColors = ['#10b981', '#f43f5e', '#f97316', '#38bdf8', '#a855f7'];
+  // 9. Illustrated Cartoon-Eyed Ball Guys Textures
+  const ballColors = ['#8EAD83', '#D98B70', '#E7C96D', '#A9C8DA', '#C8A9DA'];
   const ballFaces = ballColors.map((bg) =>
     makeCanvas(256, 128, (ctx, w, h) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-      // Soft belly highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(255, 253, 247, 0.28)';
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.78, 52, 24, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Big expressive cartoon eyes at front (u = 0.25)
       const cx = w * 0.25;
       const cy = h * 0.44;
       for (const ox of [-18, 18]) {
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0f172a';
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(cx + ox, cy, 13, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(cx + ox + 2, cy, 7, 0, Math.PI * 2);
+        ctx.arc(cx + ox + 2, cy, 6.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#FFFDF7';
         ctx.beginPath();
-        ctx.arc(cx + ox - 1, cy - 3, 2.8, 0, Math.PI * 2);
+        ctx.arc(cx + ox - 1, cy - 3, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Happy smile
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(cx, cy + 16, 11, 0.15 * Math.PI, 0.85 * Math.PI);
@@ -281,58 +392,70 @@ export function createCityTextures(): CityTextureSet {
     }),
   );
 
-  const makeSign = (bg: string, border: string, label: string, sub: string) =>
-    makeCanvas(256, 64, (ctx, w, h) => {
+  // Editorial paper & ink signboards (matching SIGN_DEFS from noviraj.com)
+  const makeSign = (bg: string, fg: string, label: string, sub: string) =>
+    makeCanvas(320, 96, (ctx, w, h) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, w - 6, h - 6);
-      ctx.fillStyle = '#fffbeb';
-      ctx.font = 'bold 26px sans-serif';
+      ctx.strokeStyle = fg;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(11, 11, w - 22, h - 22);
+      ctx.fillStyle = fg;
+      ctx.font = '700 32px "Instrument Serif", Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText(label, w / 2, 32);
-      ctx.fillStyle = border;
-      ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(sub, w / 2, 52);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, w / 2, h * 0.4);
+      ctx.globalAlpha = 0.82;
+      ctx.font = '500 13px "JetBrains Mono", monospace';
+      ctx.fillText(sub, w / 2, h * 0.74);
+      ctx.globalAlpha = 1;
     });
 
-  const signSchool = makeSign('#14532d', '#fbbf24', 'SCHOOL', 'PEN GAMES 3D');
-  const signTrack = makeSign('#0f172a', '#38bdf8', 'CIRCUIT', 'RACING 3D');
-  const signBalls = makeSign('#064e3b', '#4ade80', 'ARENA', 'BALL GUYS');
-  const signLighthouse = makeSign('#1e1b4b', '#fde047', 'LIGHTHOUSE', 'HARBOR BEACON');
-  const signClumsy = makeSign('#0369a1', '#4ade80', 'PIPE PARK', 'CLUMSY BIRD');
-  const signHoops = makeSign('#7c2d12', '#fb923c', 'COURT 3D', 'CITY HOOPS');
-  const signSnake = makeSign('#090d1e', '#22d3ee', 'NEON ARENA', 'SERPENT');
-  const signBricks = makeSign('#3b0764', '#f472b6', 'ARCADE', 'BRICK BLITZ');
-  const signAstro = makeSign('#1e1b4b', '#a78bfa', 'LAUNCHPAD', 'ASTRO BLAST');
-  const sign2048 = makeSign('#78350f', '#fbbf24', 'PUZZLE', 'TOWER 2048');
-  const signTraffic = makeSign('#064e3b', '#34d399', 'CROSSING', 'TRAFFIC DASH');
-  const signWhack = makeSign('#881337', '#fb7185', 'CARNIVAL', 'BOT SMASH');
+  const signSchool = makeSign('#FFFDF7', '#292929', 'SCHOOL', 'PEN GAMES 3D');
+  const signTrack = makeSign('#D98B70', '#FFFDF7', 'CIRCUIT', 'RACING 3D');
+  const signBalls = makeSign('#8EAD83', '#FFFDF7', 'TOY DOME', 'BALL GUYS');
+  const signLighthouse = makeSign('#E7C96D', '#292929', 'LIGHTHOUSE', 'HARBOR BEACON');
+  const signClumsy = makeSign('#A9C8DA', '#292929', 'PIPE PARK', 'CLUMSY BIRD');
+  const signHoops = makeSign('#FFFDF7', '#C46F55', 'COURT 3D', 'CITY HOOPS');
+  const signSnake = makeSign('#292929', '#E7C96D', 'SERPENT', 'NEON ARENA');
+  const signBricks = makeSign('#F3D9C9', '#292929', 'ARCADE', 'BRICK BLITZ');
+  const signAstro = makeSign('#2F4A6A', '#FFFDF7', 'LAUNCHPAD', 'ASTRO BLAST');
+  const sign2048 = makeSign('#FFFDF7', '#292929', 'TOWER 2048', 'PUZZLE PLAZA');
+  const signTraffic = makeSign('#DCE6D2', '#292929', 'CROSSING', 'TRAFFIC DASH');
+  const signWhack = makeSign('#D98B70', '#FFFDF7', 'CARNIVAL', 'BOT SMASH');
 
   const pipeGreen = makeCanvas(128, 128, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, '#166534');
-    grad.addColorStop(0.28, '#84cc16');
-    grad.addColorStop(0.5, '#bef264');
-    grad.addColorStop(0.85, '#22c55e');
-    grad.addColorStop(1, '#14532d');
+    grad.addColorStop(0, '#76987A');
+    grad.addColorStop(0.35, '#A8C69C');
+    grad.addColorStop(0.65, '#8EAD83');
+    grad.addColorStop(1, '#6C8A6D');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = INK_SOFT;
+    ctx.lineWidth = 2;
+    for (let y = 16; y < h; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(8, y);
+      ctx.lineTo(28, y);
+      ctx.stroke();
+    }
   });
 
   const arcadeNeon = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#2F4A6A';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#E7C96D';
+    ctx.lineWidth = 2.5;
     for (let y = 16; y < h; y += 32) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#ec4899';
+    ctx.strokeStyle = '#D98B70';
     for (let x = 16; x < w; x += 32) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -341,17 +464,13 @@ export function createCityTextures(): CityTextureSet {
     }
   });
 
-  // 10. Glass Skyscraper Curtain Wall (modern downtown towers)
+  // 10. Ink-Drawn Glass Skyscraper Curtain Wall
   const glassTower = makeCanvas(256, 512, (ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#1e3a5f');
-    grad.addColorStop(0.5, '#2b547e');
-    grad.addColorStop(1, '#162944');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#B9D0DC';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle reflective diagonal sheen
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
+    // Subtle paper diagonal wash sheen
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.34)';
     ctx.beginPath();
     ctx.moveTo(0, 80);
     ctx.lineTo(w, 0);
@@ -360,7 +479,6 @@ export function createCityTextures(): CityTextureSet {
     ctx.closePath();
     ctx.fill();
 
-    // Mullion grid & warm lit offices
     const cols = 6;
     const rows = 12;
     const cw = w / cols;
@@ -368,52 +486,61 @@ export function createCityTextures(): CityTextureSet {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if ((r * 7 + c * 11) % 5 === 0) {
-          ctx.fillStyle = 'rgba(253, 230, 138, 0.42)';
-          ctx.fillRect(c * cw + 4, r * rh + 4, cw - 8, rh - 8);
+          ctx.fillStyle = 'rgba(242, 227, 181, 0.72)';
+          ctx.fillRect(c * cw + 3, r * rh + 3, cw - 6, rh - 6);
         }
-        ctx.strokeStyle = '#94a3b8';
+        ctx.strokeStyle = INK_SOFT;
         ctx.lineWidth = 2;
         ctx.strokeRect(c * cw, r * rh, cw, rh);
       }
     }
   });
 
-  // 11. Rooftop Helipad
+  // 11. Ink-Drafted Rooftop Helipad
   const helipad = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#D9D5CE';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, 92, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(w / 2 - 44, h / 2 - 52, 18, 104);
-    ctx.fillRect(w / 2 + 26, h / 2 - 52, 18, 104);
-    ctx.fillRect(w / 2 - 44, h / 2 - 9, 88, 18);
+    ctx.fillStyle = '#292929';
+    ctx.fillRect(w / 2 - 40, h / 2 - 48, 16, 96);
+    ctx.fillRect(w / 2 + 24, h / 2 - 48, 16, 96);
+    ctx.fillRect(w / 2 - 40, h / 2 - 8, 80, 16);
   });
 
-  // 12. Sandy Coastline Beach
+  // 12. Warm Parchment Coastline Sand with Ink Ripple Ticks
   const sandBeach = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#e6c994';
+    ctx.fillStyle = '#EDE3CD';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(180, 140, 80, 0.16)' : 'rgba(255, 248, 220, 0.2)';
-      ctx.fillRect((i * 89) % w, (i * 61) % h, 4, 4);
+    ctx.strokeStyle = 'rgba(41, 41, 41, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 65; i++) {
+      const x = (i * 89) % w;
+      const y = (i * 61) % h;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 12, y);
+      ctx.stroke();
     }
   });
 
-  // 13. Schoolyard Basketball Half-Court
+  // 13. Ink-Drafted Basketball Half-Court
   const courtMarkings = makeCanvas(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#b45309';
+    ctx.fillStyle = '#DDA58E';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeRect(w / 2 - 38, 12, 76, 68);
+    ctx.strokeRect(w / 2 - 38, 14, 76, 68);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    sketchRect(ctx, 14, 14, w - 28, h - 28, 4);
   });
 
   return {

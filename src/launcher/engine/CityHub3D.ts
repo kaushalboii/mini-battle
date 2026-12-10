@@ -3,14 +3,17 @@ import {
   DirectionalLight,
   FlatMaterial,
   type Fog,
+  Geometry3D,
   type Hemisphere,
   Material3D,
   Mesh3D,
   Model3D,
   Quaternion,
+  type ShaderBit,
   Vector3,
   View3D,
 } from '@pixi/3d';
+import { OutlinePass } from '@pixi/3d/extras';
 import { Application, Assets, Point } from 'pixi.js';
 import { rendererPreference } from '../../racing/engine/getPreference';
 import { model } from '../../racing/engine/manifest';
@@ -253,6 +256,155 @@ function describeRoadAt(x: number, z: number, isRacer: boolean): string {
   return 'Central Crossroads';
 }
 
+/**
+ * Screen-space diagonal fountain-pen ink hatching in shaded areas (WebGPU + WebGL).
+ */
+const inkHatchBit: ShaderBit = {
+  name: 'inkHatch',
+  gpu: {
+    fragment: {
+      end: `
+  let _hLum = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
+  let _hBase = dot(albedo, vec3<f32>(0.299, 0.587, 0.114)) + 0.004;
+  let _hShade = _hLum / _hBase;
+  let _hDiag1 = abs(fract((input.position.x - input.position.y) / 6.5) - 0.5);
+  let _hLine1 = 1.0 - smoothstep(0.07, 0.16, _hDiag1);
+  let _hAmt1 = 1.0 - smoothstep(0.55, 0.86, _hShade);
+  let _hDiag2 = abs(fract((input.position.x + input.position.y) / 6.5) - 0.5);
+  let _hLine2 = 1.0 - smoothstep(0.07, 0.16, _hDiag2);
+  let _hAmt2 = 1.0 - smoothstep(0.24, 0.46, _hShade);
+  finalColor *= 1.0 - (_hLine1 * _hAmt1 * 0.22 + _hLine2 * _hAmt2 * 0.14);
+`,
+    },
+  },
+  gl: {
+    fragment: {
+      end: `
+  float _hLum = dot(finalColor, vec3(0.299, 0.587, 0.114));
+  float _hBase = dot(albedo, vec3(0.299, 0.587, 0.114)) + 0.004;
+  float _hShade = _hLum / _hBase;
+  float _hDiag1 = abs(fract((gl_FragCoord.x - gl_FragCoord.y) / 6.5) - 0.5);
+  float _hLine1 = 1.0 - smoothstep(0.07, 0.16, _hDiag1);
+  float _hAmt1 = 1.0 - smoothstep(0.55, 0.86, _hShade);
+  float _hDiag2 = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 6.5) - 0.5);
+  float _hLine2 = 1.0 - smoothstep(0.07, 0.16, _hDiag2);
+  float _hAmt2 = 1.0 - smoothstep(0.24, 0.46, _hShade);
+  finalColor *= 1.0 - (_hLine1 * _hAmt1 * 0.22 + _hLine2 * _hAmt2 * 0.14);
+`,
+    },
+  },
+};
+
+/**
+ * Batches hand-drawn ink edge lines with slight corner overshoot and micro pen wobble.
+ */
+class SketchInkBuilder {
+  private coords: number[] = [];
+  private seed = 4118;
+
+  private rnd(): number {
+    this.seed = (this.seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  private wobble(amp = 0.012): number {
+    return (this.rnd() * 2 - 1) * amp;
+  }
+
+  addSegment(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, over = 0.065): void {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const k = Math.min(1, len / 2.2) * over;
+    const e1 = this.rnd() * k;
+    const e2 = this.rnd() * k;
+    const ux = dx / len;
+    const uy = dy / len;
+    const uz = dz / len;
+    this.coords.push(
+      x1 - ux * e1 + this.wobble(),
+      y1 - uy * e1 + this.wobble(0.008),
+      z1 - uz * e1 + this.wobble(),
+      x2 + ux * e2 + this.wobble(),
+      y2 + uy * e2 + this.wobble(0.008),
+      z2 + uz * e2 + this.wobble(),
+    );
+  }
+
+  addBox(cx: number, cy: number, cz: number, w: number, h: number, d: number, over = 0.07): void {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const hd = d * 0.5;
+    const x0 = cx - hw;
+    const x1 = cx + hw;
+    const y0 = cy - hh;
+    const y1 = cy + hh;
+    const z0 = cz - hd;
+    const z1 = cz + hd;
+    // Bottom & top rectangles
+    this.addSegment(x0, y0, z0, x1, y0, z0, over);
+    this.addSegment(x1, y0, z0, x1, y0, z1, over);
+    this.addSegment(x1, y0, z1, x0, y0, z1, over);
+    this.addSegment(x0, y0, z1, x0, y0, z0, over);
+    this.addSegment(x0, y1, z0, x1, y1, z0, over);
+    this.addSegment(x1, y1, z0, x1, y1, z1, over);
+    this.addSegment(x1, y1, z1, x0, y1, z1, over);
+    this.addSegment(x0, y1, z1, x0, y1, z0, over);
+    // 4 verticals
+    this.addSegment(x0, y0, z0, x0, y1, z0, over);
+    this.addSegment(x1, y0, z0, x1, y1, z0, over);
+    this.addSegment(x1, y0, z1, x1, y1, z1, over);
+    this.addSegment(x0, y0, z1, x0, y1, z1, over);
+  }
+
+  addRoofPrism(cx: number, baseY: number, cz: number, w: number, h: number, d: number): void {
+    const hw = w * 0.5;
+    const hd = d * 0.5;
+    const x0 = cx - hw;
+    const x1 = cx + hw;
+    const z0 = cz - hd;
+    const z1 = cz + hd;
+    const topY = baseY + h;
+    this.addSegment(x0, baseY, z0, x1, baseY, z0, 0.06);
+    this.addSegment(x1, baseY, z0, x1, baseY, z1, 0.06);
+    this.addSegment(x1, baseY, z1, x0, baseY, z1, 0.06);
+    this.addSegment(x0, baseY, z1, x0, baseY, z0, 0.06);
+    this.addSegment(cx, topY, z0, cx, topY, z1, 0.08);
+    this.addSegment(x0, baseY, z0, cx, topY, z0, 0.06);
+    this.addSegment(x1, baseY, z0, cx, topY, z0, 0.06);
+    this.addSegment(x0, baseY, z1, cx, topY, z1, 0.06);
+    this.addSegment(x1, baseY, z1, cx, topY, z1, 0.06);
+  }
+
+  addRing(cx: number, y: number, cz: number, r: number, segs = 16): void {
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      this.addSegment(
+        cx + Math.cos(a0) * r,
+        y,
+        cz + Math.sin(a0) * r,
+        cx + Math.cos(a1) * r,
+        y,
+        cz + Math.sin(a1) * r,
+        0.025,
+      );
+    }
+  }
+
+  build(mat: FlatMaterial): Mesh3D | null {
+    if (!this.coords.length) return null;
+    const geo = new Geometry3D({
+      positions: new Float32Array(this.coords),
+      topology: 'line-list',
+    });
+    return new Mesh3D({ geometry: geo, material: mat, castShadow: false, receiveShadow: false });
+  }
+}
+
 export class CityHub3D {
   app: Application;
   view3d: View3D;
@@ -265,6 +417,8 @@ export class CityHub3D {
   private oceanMat!: Material3D;
   private bulbMat!: Material3D;
   private cloudMat!: Material3D;
+  private sketch = new SketchInkBuilder();
+  private sketchLineMat = new FlatMaterial({ baseColor: 0x292929, alphaMode: 'blend', alpha: 0.72 });
 
   private landmarks: LandmarkDef[] = [];
   private hoveredId: CityLandmarkId | null = null;
@@ -357,6 +511,8 @@ export class CityHub3D {
     };
     const fogCfg: Fog = { type: 'linear', color: 0xf4f0e8, near: 98, far: 220 };
 
+    const outlinePass = new OutlinePass({ width: 0.052, color: 0x292929 });
+
     const view3d = new View3D({
       autoResize: true,
       shadowQuality: 'medium',
@@ -365,6 +521,7 @@ export class CityHub3D {
       environment: envHemi,
       background: 0xf4f0e8,
       fog: fogCfg,
+      passes: [outlinePass],
     });
     app.stage.addChild(view3d);
 
@@ -421,23 +578,25 @@ export class CityHub3D {
     ocean.position.set(-8, -0.65, 0);
     root.addChild(ocean);
 
-    const sandMat = new Material3D({ baseColorTexture: this.tex.sandBeach, roughness: 0.92, metallic: 0.0 });
+    const sandMat = new Material3D({ baseColorTexture: this.tex.sandBeach, roughness: 0.92, metallic: 0.0, extraBits: [inkHatchBit] });
     const beach = new Mesh3D({ geometry: createBoxGeo(93, 0.4, 89), material: sandMat, receiveShadow: true });
     beach.position.set(0, -0.34, 0);
     root.addChild(beach);
+    this.sketch.addBox(0, -0.34, 0, 93, 0.4, 89, 0.14);
 
-    const seawallMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.86, metallic: 0.0 });
+    const seawallMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.86, metallic: 0.0, extraBits: [inkHatchBit] });
     const seawall = new Mesh3D({ geometry: createBoxGeo(88.5, 0.55, 84.5), material: seawallMat, receiveShadow: true });
     seawall.position.set(0, -0.25, 0);
     root.addChild(seawall);
+    this.sketch.addBox(0, -0.25, 0, 88.5, 0.55, 84.5, 0.14);
 
-    const grassMat = new Material3D({ baseColorTexture: this.tex.grassTurf, roughness: 0.92, metallic: 0.0 });
+    const grassMat = new Material3D({ baseColorTexture: this.tex.grassTurf, roughness: 0.92, metallic: 0.0, extraBits: [inkHatchBit] });
     const grass = new Mesh3D({ geometry: createBoxGeo(86.5, 0.12, 82.5), material: grassMat, receiveShadow: true });
     grass.position.set(0, -0.02, 0);
     root.addChild(grass);
 
     // 2. Full Multi-Block City Road Grid (Crossroads + Mid-Ring +-22.5/21.5 + Outer Ring +-41/39)
-    const asphaltMat = new Material3D({ baseColorTexture: this.tex.roadAsphalt, roughness: 0.78, metallic: 0.05 });
+    const asphaltMat = new Material3D({ baseColorTexture: this.tex.roadAsphalt, roughness: 0.78, metallic: 0.05, extraBits: [inkHatchBit] });
 
     const addRoad = (x: number, z: number, w: number, d: number) => {
       const sw = new Mesh3D({ geometry: createBoxGeo(w + 1.3, 0.04, d + 1.3), material: seawallMat, receiveShadow: true });
@@ -447,6 +606,7 @@ export class CityHub3D {
       const rd = new Mesh3D({ geometry: createBoxGeo(w, 0.055, d), material: asphaltMat, receiveShadow: true });
       rd.position.set(x, 0.05, z);
       root.addChild(rd);
+      this.sketch.addBox(x, 0.06, z, w, 0.04, d, 0.09);
     };
 
     // Main Central Cross-Boulevards
@@ -506,6 +666,7 @@ export class CityHub3D {
     const plaza = new Mesh3D({ geometry: createCylinderGeo(3.6, 3.7, 0.14, 28, 'y', true), material: seawallMat, receiveShadow: true });
     plaza.position.set(0, 0.08, 0);
     root.addChild(plaza);
+    this.sketch.addRing(0, 0.16, 0, 3.62, 24);
     this.buildClockTower(0, 0);
     this.buildTrafficSignals();
 
@@ -544,6 +705,8 @@ export class CityHub3D {
     this.buildStreetLamps();
     this.buildCityTrees();
     this.buildClouds();
+    const sketchMesh = this.sketch.build(this.sketchLineMat);
+    if (sketchMesh) root.addChild(sketchMesh);
     this.vehicleRingMesh = this.createSelectionRing(0, -100, 1.35, [0.85, 0.54, 0.44, 0.92]);
     this.vehicleRingMesh.visible = false;
     root.addChild(this.trafficRoot);
@@ -789,27 +952,43 @@ export class CityHub3D {
     const group = new Container3D();
     group.position.set(x, 0.14, z);
 
-    const brickMat = new Material3D({ baseColorTexture: this.tex.brickSchool, roughness: 0.72, metallic: 0.0 });
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.7, metallic: 0.0 });
-    const roofMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.6, metallic: 0.05 });
+    const brickMat = new Material3D({ baseColorTexture: this.tex.brickSchool, roughness: 0.72, metallic: 0.0, extraBits: [inkHatchBit] });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.7, metallic: 0.0, extraBits: [inkHatchBit] });
+    const roofMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.6, metallic: 0.05, extraBits: [inkHatchBit] });
     const dialMat = new Material3D({ baseColorTexture: this.tex.clockDial, roughness: 0.35, metallic: 0.0 });
 
     const base = new Mesh3D({ geometry: createBoxGeo(1.7, 0.65, 1.7), material: stoneMat, castShadow: true, receiveShadow: true });
     base.position.y = 0.325;
     group.addChild(base);
+    this.sketch.addBox(x, 0.14 + 0.325, z, 1.7, 0.65, 1.7);
 
     const shaft = new Mesh3D({ geometry: createBoxGeo(1.1, 3.0, 1.1), material: brickMat, castShadow: true });
     shaft.position.y = 2.15;
     group.addChild(shaft);
+    this.sketch.addBox(x, 0.14 + 2.15, z, 1.1, 3.0, 1.1);
 
     const dial = new Mesh3D({ geometry: createBoxGeo(0.82, 0.82, 1.16), material: dialMat });
     dial.position.y = 3.1;
     group.addChild(dial);
+    this.sketch.addBox(x, 0.14 + 3.1, z, 0.82, 0.82, 1.16);
 
     const spire = new Mesh3D({ geometry: createCylinderGeo(0.03, 0.88, 1.45, 4, 'y', true, true), material: roofMat, castShadow: true });
     spire.position.y = 4.35;
     spire.rotation.set(0, Math.PI * 0.25, 0);
     group.addChild(spire);
+    // 4-sided pyramid edges
+    const apexY = 0.14 + 4.35 + 0.725;
+    const baseSpireY = 0.14 + 4.35 - 0.725;
+    const sr = 0.62;
+    for (const [cx0, cz0, cx1, cz1] of [
+      [-sr, -sr, sr, -sr],
+      [sr, -sr, sr, sr],
+      [sr, sr, -sr, sr],
+      [-sr, sr, -sr, -sr],
+    ]) {
+      this.sketch.addSegment(x + cx0, baseSpireY, z + cz0, x + cx1, baseSpireY, z + cz1);
+      this.sketch.addSegment(x + cx0, baseSpireY, z + cz0, x, apexY, z);
+    }
 
     this.view3d.root.addChild(group);
   }
@@ -852,6 +1031,7 @@ export class CityHub3D {
     const beam = new Mesh3D({ geometry: createBoxGeo(0.24, 0.24, 4.0), material: steelMat, castShadow: true });
     beam.position.set(gx, 2.8, gz);
     this.view3d.root.addChild(beam);
+    this.sketch.addBox(gx, 2.8, gz, 0.24, 0.24, 4.0);
 
     const trackSign = new Mesh3D({
       geometry: createBoxGeo(0.22, 0.85, 3.4),
@@ -860,6 +1040,7 @@ export class CityHub3D {
     });
     trackSign.position.set(gx, 3.15, gz);
     this.view3d.root.addChild(trackSign);
+    this.sketch.addBox(gx, 3.15, gz, 0.22, 0.85, 3.4);
   }
 
   private createSelectionRing(x: number, z: number, radius: number, color: [number, number, number, number]): Mesh3D {
@@ -879,14 +1060,15 @@ export class CityHub3D {
     const group = new Container3D();
     group.position.set(cx, 0, cz);
 
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
-    const brickMat = new Material3D({ baseColorTexture: this.tex.brickSchool, roughness: 0.72, metallic: 0.0 });
-    const roofMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.62, metallic: 0.05 });
-    const trimMat = new Material3D({ baseColor: 0xf3ead8, roughness: 0.6, metallic: 0.0 });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0, extraBits: [inkHatchBit] });
+    const brickMat = new Material3D({ baseColorTexture: this.tex.brickSchool, roughness: 0.72, metallic: 0.0, extraBits: [inkHatchBit] });
+    const roofMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.62, metallic: 0.05, extraBits: [inkHatchBit] });
+    const trimMat = new Material3D({ baseColor: 0xfffdf7, roughness: 0.6, metallic: 0.0, extraBits: [inkHatchBit] });
 
     const yard = new Mesh3D({ geometry: createBoxGeo(12.2, 0.1, 12.6), material: stoneMat, receiveShadow: true });
     yard.position.y = 0.06;
     group.addChild(yard);
+    this.sketch.addBox(cx, 0.06, cz, 12.2, 0.1, 12.6, 0.09);
 
     const shellW = 9.75;
     const shellD = 10.0;
@@ -896,10 +1078,12 @@ export class CityHub3D {
     const backWall = new Mesh3D({ geometry: createBoxGeo(shellW, wallH, wallT), material: brickMat, castShadow: true, receiveShadow: true });
     backWall.position.set(0, wallH * 0.5 + 0.1, -shellD * 0.5);
     group.addChild(backWall);
+    this.sketch.addBox(cx, wallH * 0.5 + 0.1, cz - shellD * 0.5, shellW, wallH, wallT);
 
     const leftWall = new Mesh3D({ geometry: createBoxGeo(wallT, wallH, shellD), material: brickMat, castShadow: true, receiveShadow: true });
     leftWall.position.set(-shellW * 0.5, wallH * 0.5 + 0.1, 0);
     group.addChild(leftWall);
+    this.sketch.addBox(cx - shellW * 0.5, wallH * 0.5 + 0.1, cz, wallT, wallH, shellD);
 
     const rightSill = new Mesh3D({ geometry: createBoxGeo(wallT, 1.0, shellD), material: brickMat, castShadow: true });
     rightSill.position.set(shellW * 0.5, 0.6, 0);
@@ -907,6 +1091,8 @@ export class CityHub3D {
     rightLintel.position.set(shellW * 0.5, wallH - 0.18, 0);
     group.addChild(rightSill);
     group.addChild(rightLintel);
+    this.sketch.addBox(cx + shellW * 0.5, 0.6, cz, wallT, 1.0, shellD);
+    this.sketch.addBox(cx + shellW * 0.5, wallH - 0.18, cz, wallT, 0.55, shellD);
     for (const pz of [-4.6, -1.5, 1.5, 4.6]) {
       const pier = new Mesh3D({ geometry: createBoxGeo(wallT, wallH, 0.75), material: brickMat, castShadow: true });
       pier.position.set(shellW * 0.5, wallH * 0.5 + 0.1, pz);
@@ -916,14 +1102,17 @@ export class CityHub3D {
     const frontWall = new Mesh3D({ geometry: createBoxGeo(shellW, wallH, wallT), material: brickMat, castShadow: true, receiveShadow: true });
     frontWall.position.set(0, wallH * 0.5 + 0.1, shellD * 0.5);
     group.addChild(frontWall);
+    this.sketch.addBox(cx, wallH * 0.5 + 0.1, cz + shellD * 0.5, shellW, wallH, wallT);
 
     const portico = new Mesh3D({ geometry: createBoxGeo(2.6, 2.3, 1.05), material: trimMat, castShadow: true });
     portico.position.set(0, 1.25, shellD * 0.5 + 0.52);
     group.addChild(portico);
+    this.sketch.addBox(cx, 1.25, cz + shellD * 0.5 + 0.52, 2.6, 2.3, 1.05);
 
     const porticoRoof = new Mesh3D({ geometry: createRoofPrismGeo(2.9, 0.85, 1.25), material: roofMat, castShadow: true });
     porticoRoof.position.set(0, 2.4, shellD * 0.5 + 0.52);
     group.addChild(porticoRoof);
+    this.sketch.addRoofPrism(cx, 2.4, cz + shellD * 0.5 + 0.52, 2.9, 0.85, 1.25);
 
     const schoolSign = new Mesh3D({
       geometry: createBoxGeo(2.4, 0.56, 0.12),
@@ -932,6 +1121,7 @@ export class CityHub3D {
     });
     schoolSign.position.set(0, 2.02, shellD * 0.5 + 1.06);
     group.addChild(schoolSign);
+    this.sketch.addBox(cx, 2.02, cz + shellD * 0.5 + 1.06, 2.4, 0.56, 0.12);
 
     const door = new Mesh3D({
       geometry: createBoxGeo(1.05, 1.4, 0.14),
@@ -1002,14 +1192,15 @@ export class CityHub3D {
     const group = new Container3D();
     group.position.set(cx, 0, cz);
 
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.82, metallic: 0.0 });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.82, metallic: 0.0, extraBits: [inkHatchBit] });
     const deck = new Mesh3D({ geometry: createCylinderGeo(4.9, 5.1, 0.14, 32, 'y', true), material: stoneMat, receiveShadow: true });
     deck.position.y = 0.08;
     group.addChild(deck);
+    this.sketch.addRing(cx, 0.16, cz, 4.95, 24);
 
     const jarBase = new Mesh3D({
       geometry: createCylinderGeo(3.0, 3.2, 0.52, 32, 'y', true),
-      material: new Material3D({ baseColor: 0x0f172a, metallic: 0.25, roughness: 0.35 }),
+      material: new Material3D({ baseColor: 0x292929, metallic: 0.15, roughness: 0.55 }),
       castShadow: true,
     });
     jarBase.position.y = 0.36;
@@ -1019,8 +1210,9 @@ export class CityHub3D {
     const rimRing = new Mesh3D({ geometry: createCylinderGeo(3.05, 3.05, 0.28, 32, 'y', false), material: hazardMat, castShadow: true });
     rimRing.position.y = 2.55;
     group.addChild(rimRing);
+    this.sketch.addRing(cx, 2.7, cz, 3.06, 24);
 
-    const gantryMat = new Material3D({ baseColor: 0x64748b, metallic: 0.78, roughness: 0.28 });
+    const gantryMat = new Material3D({ baseColor: 0x8d8e90, metallic: 0.35, roughness: 0.45, extraBits: [inkHatchBit] });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const rib = new Mesh3D({ geometry: createCylinderGeo(0.06, 0.06, 1.95, 8, 'y', true), material: gantryMat });
@@ -1028,7 +1220,7 @@ export class CityHub3D {
       group.addChild(rib);
     }
 
-    const yellowMat = new Material3D({ baseColor: 0xfacc15, metallic: 0.2, roughness: 0.32 });
+    const yellowMat = new Material3D({ baseColor: 0xe7c96d, metallic: 0.1, roughness: 0.45, passes: { outline: true } });
     for (const sx of [-3.5, 3.5]) {
       const post = new Mesh3D({ geometry: createCylinderGeo(0.15, 0.18, 4.3, 12, 'y', true), material: gantryMat, castShadow: true });
       post.position.set(sx, 2.15, 0);
@@ -1037,6 +1229,7 @@ export class CityHub3D {
     const crossBar = new Mesh3D({ geometry: createBoxGeo(7.4, 0.24, 0.28), material: gantryMat, castShadow: true });
     crossBar.position.set(0, 4.3, 0);
     group.addChild(crossBar);
+    this.sketch.addBox(cx, 4.3, cz, 7.4, 0.24, 0.28);
 
     const ballsSign = new Mesh3D({
       geometry: createBoxGeo(3.0, 0.72, 0.2),
@@ -1045,6 +1238,7 @@ export class CityHub3D {
     });
     ballsSign.position.set(0, 4.78, 0);
     group.addChild(ballsSign);
+    this.sketch.addBox(cx, 4.78, cz, 3.0, 0.72, 0.2);
 
     this.clawGroup = new Container3D();
     const clawHead = new Mesh3D({ geometry: createCylinderGeo(0.28, 0.36, 0.45, 14, 'y', true), material: yellowMat, castShadow: true });
@@ -1069,7 +1263,7 @@ export class CityHub3D {
       const ballRoot = new Container3D();
       const sphere = new Mesh3D({
         geometry: createSphereGeo(b.r, 22, 14),
-        material: new Material3D({ baseColorTexture: this.tex.ballFaces[b.faceIdx], metallic: 0.05, roughness: 0.25 }),
+        material: new Material3D({ baseColorTexture: this.tex.ballFaces[b.faceIdx], metallic: 0.04, roughness: 0.38, passes: { outline: true } }),
         castShadow: true,
       });
       ballRoot.addChild(sphere);
@@ -1087,10 +1281,11 @@ export class CityHub3D {
   }
 
   private buildLastLightIsland(cx: number, cz: number): void {
-    const woodMat = new Material3D({ baseColor: 0x78350f, roughness: 0.82, metallic: 0.0 });
+    const woodMat = new Material3D({ baseColor: 0xb58e6e, roughness: 0.82, metallic: 0.0, extraBits: [inkHatchBit] });
     const pier = new Mesh3D({ geometry: createBoxGeo(8.2, 0.22, 2.4), material: woodMat, castShadow: true, receiveShadow: true });
     pier.position.set(-46.8, 0.0, 0);
     this.lighthouseRoot.addChild(pier);
+    this.sketch.addBox(-46.8, 0.0, 0, 8.2, 0.22, 2.4);
 
     for (const px of [-44.2, -46.8, -49.6]) {
       for (const pz of [-0.95, 0.95]) {
@@ -1103,17 +1298,19 @@ export class CityHub3D {
     for (const [bx, bz] of [[-48.5, 4.2], [-46.5, -4.6]]) {
       const boatHull = new Mesh3D({
         geometry: createBoxGeo(1.15, 0.42, 2.3),
-        material: new Material3D({ baseColor: 0xf8fafc, roughness: 0.5, metallic: 0.05 }),
+        material: new Material3D({ baseColor: 0xfffdf7, roughness: 0.55, metallic: 0.0, extraBits: [inkHatchBit] }),
         castShadow: true,
       });
       boatHull.position.set(bx, -0.15, bz);
+      this.sketch.addBox(bx, -0.15, bz, 1.15, 0.42, 2.3);
       const mast = new Mesh3D({ geometry: createCylinderGeo(0.04, 0.05, 1.9, 8, 'y', true), material: woodMat });
       mast.position.set(bx, 0.85, bz);
       const sail = new Mesh3D({
         geometry: createBoxGeo(0.06, 1.4, 1.1),
-        material: new Material3D({ baseColor: 0xfef3c7, roughness: 0.8, metallic: 0.0 }),
+        material: new Material3D({ baseColor: 0xf2e3b5, roughness: 0.8, metallic: 0.0, extraBits: [inkHatchBit] }),
       });
       sail.position.set(bx, 0.95, bz + 0.3);
+      this.sketch.addBox(bx, 0.95, bz + 0.3, 0.06, 1.4, 1.1);
       this.lighthouseRoot.addChild(boatHull);
       this.lighthouseRoot.addChild(mast);
       this.lighthouseRoot.addChild(sail);
@@ -1122,7 +1319,7 @@ export class CityHub3D {
     const island = new Container3D();
     island.position.set(cx, 0, cz);
 
-    const rockMat = new Material3D({ baseColor: 0x475569, roughness: 0.9, metallic: 0.05 });
+    const rockMat = new Material3D({ baseColor: 0xcfbba8, roughness: 0.9, metallic: 0.0, extraBits: [inkHatchBit], passes: { outline: true } });
     const baseRock = new Mesh3D({
       geometry: createCylinderGeo(3.8, 4.6, 1.7, 20, 'y', true),
       material: rockMat,
@@ -1131,9 +1328,10 @@ export class CityHub3D {
     });
     baseRock.position.y = 0.2;
     island.addChild(baseRock);
+    this.sketch.addRing(cx, 1.05, cz, 3.82, 18);
 
-    const whiteMat = new Material3D({ baseColor: 0xf8fafc, roughness: 0.55, metallic: 0.05 });
-    const redMat = new Material3D({ baseColor: 0xb91c1c, roughness: 0.55, metallic: 0.05 });
+    const whiteMat = new Material3D({ baseColor: 0xfffdf7, roughness: 0.65, metallic: 0.0, extraBits: [inkHatchBit], passes: { outline: true } });
+    const redMat = new Material3D({ baseColor: 0xd98b70, roughness: 0.65, metallic: 0.0, extraBits: [inkHatchBit], passes: { outline: true } });
     const tiers = [
       { y: 1.55, h: 1.35, rb: 1.15, rt: 0.98, mat: whiteMat },
       { y: 2.8, h: 1.15, rb: 0.98, rt: 0.84, mat: redMat },
@@ -1163,6 +1361,7 @@ export class CityHub3D {
     });
     sign.position.set(0, 6.55, 0);
     island.addChild(sign);
+    this.sketch.addBox(cx, 6.55, cz, 3.0, 0.72, 0.2);
 
     const beamMat = new FlatMaterial({ baseColor: [1.0, 0.9, 0.48, 0.35], alphaMode: 'blend', doubleSided: true });
     this.lighthouseBeam = new Mesh3D({
@@ -1190,10 +1389,10 @@ export class CityHub3D {
     spire?: boolean;
     waterTank?: boolean;
   }): void {
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
-    const roofTileMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.65, metallic: 0.05 });
-    const acMat = new Material3D({ baseColor: 0x94a3b8, roughness: 0.45, metallic: 0.4 });
-    const tankMat = new Material3D({ baseColor: 0x78350f, roughness: 0.75, metallic: 0.1 });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0, extraBits: [inkHatchBit] });
+    const roofTileMat = new Material3D({ baseColorTexture: this.tex.roofTiles, roughness: 0.65, metallic: 0.04, extraBits: [inkHatchBit] });
+    const acMat = new Material3D({ baseColor: 0xd9d5ce, roughness: 0.55, metallic: 0.1, extraBits: [inkHatchBit] });
+    const tankMat = new Material3D({ baseColor: 0x3e3e3e, roughness: 0.75, metallic: 0.05, passes: { outline: true } });
 
     const texMap = {
       glass: this.tex.glassTower,
@@ -1206,8 +1405,9 @@ export class CityHub3D {
 
     const mat = new Material3D({
       baseColorTexture: texMap[opts.kind],
-      roughness: opts.kind === 'glass' ? 0.25 : 0.72,
-      metallic: opts.kind === 'glass' ? 0.45 : 0.04,
+      roughness: opts.kind === 'glass' ? 0.35 : 0.78,
+      metallic: opts.kind === 'glass' ? 0.18 : 0.02,
+      extraBits: [inkHatchBit],
     });
 
     const body = new Mesh3D({
@@ -1218,27 +1418,32 @@ export class CityHub3D {
     });
     body.position.set(opts.x, opts.h * 0.5 + 0.08, opts.z);
     this.view3d.root.addChild(body);
+    this.sketch.addBox(opts.x, opts.h * 0.5 + 0.08, opts.z, opts.w, opts.h, opts.d, 0.085);
 
     if (opts.roof === 'pitched') {
       const r = new Mesh3D({ geometry: createRoofPrismGeo(opts.w + 0.35, 1.25, opts.d + 0.35), material: roofTileMat, castShadow: true });
       r.position.set(opts.x, opts.h + 0.08, opts.z);
       this.view3d.root.addChild(r);
+      this.sketch.addRoofPrism(opts.x, opts.h + 0.08, opts.z, opts.w + 0.35, 1.25, opts.d + 0.35);
     } else if (opts.roof === 'helipad') {
       const pad = new Mesh3D({
         geometry: createBoxGeo(opts.w + 0.2, 0.25, opts.d + 0.2),
-        material: new Material3D({ baseColorTexture: this.tex.helipad, roughness: 0.6, metallic: 0.1 }),
+        material: new Material3D({ baseColorTexture: this.tex.helipad, roughness: 0.6, metallic: 0.05, extraBits: [inkHatchBit] }),
         castShadow: true,
       });
       pad.position.set(opts.x, opts.h + 0.2, opts.z);
       this.view3d.root.addChild(pad);
+      this.sketch.addBox(opts.x, opts.h + 0.2, opts.z, opts.w + 0.2, 0.25, opts.d + 0.2);
     } else {
       const parapet = new Mesh3D({ geometry: createBoxGeo(opts.w + 0.24, 0.25, opts.d + 0.24), material: stoneMat, castShadow: true });
       parapet.position.set(opts.x, opts.h + 0.2, opts.z);
       this.view3d.root.addChild(parapet);
+      this.sketch.addBox(opts.x, opts.h + 0.2, opts.z, opts.w + 0.24, 0.25, opts.d + 0.24);
 
       const hvac = new Mesh3D({ geometry: createBoxGeo(0.95, 0.45, 0.75), material: acMat, castShadow: true });
       hvac.position.set(opts.x + 0.45, opts.h + 0.52, opts.z - 0.25);
       this.view3d.root.addChild(hvac);
+      this.sketch.addBox(opts.x + 0.45, opts.h + 0.52, opts.z - 0.25, 0.95, 0.45, 0.75, 0.04);
     }
 
     if (opts.spire) {
@@ -1255,10 +1460,11 @@ export class CityHub3D {
   }
 
   private buildFinancialSkyline(cx: number, cz: number): void {
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0, extraBits: [inkHatchBit] });
     const plaza = new Mesh3D({ geometry: createBoxGeo(17.8, 0.08, 16.8), material: stoneMat, receiveShadow: true });
     plaza.position.set(cx, 0.05, cz);
     this.view3d.root.addChild(plaza);
+    this.sketch.addBox(cx, 0.05, cz, 17.8, 0.08, 16.8, 0.09);
 
     this.addBuilding({ x: 6.2, z: -6.0, w: 3.6, h: 9.8, d: 3.4, kind: 'glass', roof: 'helipad' });
     this.addBuilding({ x: 11.8, z: -6.2, w: 4.2, h: 14.5, d: 3.8, kind: 'glass', roof: 'flat', spire: true });
@@ -1318,26 +1524,29 @@ export class CityHub3D {
   }
 
   private buildCentralParkLake(cx: number, cz: number): void {
-    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0 });
+    const stoneMat = new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.85, metallic: 0.0, extraBits: [inkHatchBit] });
     const rim = new Mesh3D({ geometry: createBoxGeo(13.6, 0.14, 11.6), material: stoneMat, receiveShadow: true });
     rim.position.set(cx, 0.06, cz);
     this.view3d.root.addChild(rim);
+    this.sketch.addBox(cx, 0.06, cz, 13.6, 0.14, 11.6);
 
     const lake = new Mesh3D({
       geometry: createBoxGeo(11.8, 0.16, 9.6),
-      material: new Material3D({ baseColor: 0x38bdf8, roughness: 0.15, metallic: 0.12 }),
+      material: new Material3D({ baseColor: 0xa9c8da, roughness: 0.25, metallic: 0.05, extraBits: [inkHatchBit] }),
     });
     lake.position.set(cx, 0.07, cz);
     this.view3d.root.addChild(lake);
+    this.sketch.addBox(cx, 0.08, cz, 11.8, 0.14, 9.6);
 
     // Arched Wooden Footbridge across the Park Lake
-    const woodMat = new Material3D({ baseColor: 0x92400e, roughness: 0.78, metallic: 0.0 });
+    const woodMat = new Material3D({ baseColor: 0xb58e6e, roughness: 0.78, metallic: 0.0, extraBits: [inkHatchBit] });
     const bridge = new Mesh3D({ geometry: createBoxGeo(2.0, 0.22, 10.4), material: woodMat, castShadow: true });
     bridge.position.set(cx, 0.34, cz);
     this.view3d.root.addChild(bridge);
+    this.sketch.addBox(cx, 0.34, cz, 2.0, 0.22, 10.4);
 
     // Iconic 3D Clumsy Bird Green Warp Pipes around Pipe Park
-    const pipeMat = new Material3D({ baseColorTexture: this.tex.pipeGreen, roughness: 0.35, metallic: 0.15 });
+    const pipeMat = new Material3D({ baseColorTexture: this.tex.pipeGreen, roughness: 0.45, metallic: 0.05, passes: { outline: true }, extraBits: [inkHatchBit] });
     const pipeSpots: Array<[number, number, number]> = [
       [cx - 3.6, cz - 2.2, 3.2],
       [cx - 3.6, cz + 2.4, 2.3],
@@ -1358,7 +1567,7 @@ export class CityHub3D {
     this.clumsyBird3D = new Container3D();
     const birdBody = new Mesh3D({
       geometry: createSphereGeo(0.68, 14, 10),
-      material: new Material3D({ baseColor: 0xfacc15, roughness: 0.35, metallic: 0.05 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.45, metallic: 0.0, passes: { outline: true } }),
       castShadow: true,
     });
     const beak = new Mesh3D({
@@ -1405,36 +1614,38 @@ export class CityHub3D {
   private buildSchoolBasketballCourt(cx: number, cz: number): void {
     const court = new Mesh3D({
       geometry: createBoxGeo(10.6, 0.12, 8.4),
-      material: new Material3D({ baseColorTexture: this.tex.courtMarkings, roughness: 0.82, metallic: 0.0 }),
+      material: new Material3D({ baseColorTexture: this.tex.courtMarkings, roughness: 0.82, metallic: 0.0, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     court.position.set(cx, 0.06, cz);
     this.view3d.root.addChild(court);
+    this.sketch.addBox(cx, 0.06, cz, 10.6, 0.12, 8.4);
 
     // 3D Basketball Hoop Stand at north end of court
-    const poleMat = new Material3D({ baseColor: 0x334155, metallic: 0.7, roughness: 0.3 });
+    const poleMat = new Material3D({ baseColor: 0x292929, metallic: 0.2, roughness: 0.5 });
     const pole = new Mesh3D({ geometry: createCylinderGeo(0.14, 0.16, 4.0, 10, 'y', true), material: poleMat, castShadow: true });
     pole.position.set(cx, 2.0, cz - 3.6);
     this.view3d.root.addChild(pole);
 
     const backboard = new Mesh3D({
       geometry: createBoxGeo(2.4, 1.5, 0.16),
-      material: new Material3D({ baseColor: 0xf8fafc, roughness: 0.35, metallic: 0.05 }),
+      material: new Material3D({ baseColor: 0xfffdf7, roughness: 0.45, metallic: 0.0, extraBits: [inkHatchBit] }),
       castShadow: true,
     });
     backboard.position.set(cx, 3.65, cz - 3.2);
     this.view3d.root.addChild(backboard);
+    this.sketch.addBox(cx, 3.65, cz - 3.2, 2.4, 1.5, 0.16);
 
     const rim = new Mesh3D({
       geometry: createCylinderGeo(0.55, 0.48, 0.14, 16, 'y', false),
-      material: new Material3D({ baseColor: 0xea580c, roughness: 0.35, metallic: 0.3 }),
+      material: new Material3D({ baseColor: 0xd98b70, roughness: 0.4, metallic: 0.15 }),
     });
     rim.position.set(cx, 3.2, cz - 2.55);
     this.view3d.root.addChild(rim);
 
     this.hoopsBall = new Mesh3D({
       geometry: createSphereGeo(0.45, 14, 10),
-      material: new Material3D({ baseColor: 0xea580c, roughness: 0.5, metallic: 0.05 }),
+      material: new Material3D({ baseColor: 0xd98b70, roughness: 0.55, metallic: 0.0, passes: { outline: true } }),
       castShadow: true,
     });
     this.hoopsBall.position.set(cx, 1.2, cz + 0.6);
@@ -1447,6 +1658,7 @@ export class CityHub3D {
     });
     sign.position.set(cx, 4.95, cz - 3.2);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 4.95, cz - 3.2, 2.9, 0.72, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 5.8, [0.98, 0.52, 0.14, 0.82]);
     this.landmarks.push({ id: 'hoops', x: cx, z: cz, maxY: 5.8, hitRadius: 5.8, ringMesh: ring });
@@ -1455,19 +1667,21 @@ export class CityHub3D {
   private buildNeonSnakeArena(cx: number, cz: number): void {
     const pad = new Mesh3D({
       geometry: createBoxGeo(12.2, 0.16, 11.2),
-      material: new Material3D({ baseColorTexture: this.tex.arcadeNeon, roughness: 0.4, metallic: 0.35 }),
+      material: new Material3D({ baseColorTexture: this.tex.arcadeNeon, roughness: 0.5, metallic: 0.1, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     pad.position.set(cx, 0.08, cz);
     this.view3d.root.addChild(pad);
+    this.sketch.addBox(cx, 0.08, cz, 12.2, 0.16, 11.2);
 
-    // 4 Corner Neon Pillars
-    const pillarMat = new Material3D({ baseColor: 0x0f172a, metallic: 0.6, roughness: 0.25 });
-    const glowCyan = new Material3D({ baseColor: 0x22d3ee, roughness: 0.15, metallic: 0.1 });
+    // 4 Corner Pillars
+    const pillarMat = new Material3D({ baseColor: 0x292929, metallic: 0.2, roughness: 0.5, extraBits: [inkHatchBit] });
+    const glowCyan = new Material3D({ baseColor: 0xa9c8da, roughness: 0.3, metallic: 0.05, passes: { outline: true } });
     for (const [dx, dz] of [[-4.8, -4.4], [4.8, -4.4], [-4.8, 4.4], [4.8, 4.4]]) {
       const p = new Mesh3D({ geometry: createBoxGeo(0.7, 2.8, 0.7), material: pillarMat, castShadow: true });
       p.position.set(cx + dx, 1.4, cz + dz);
       this.view3d.root.addChild(p);
+      this.sketch.addBox(cx + dx, 1.4, cz + dz, 0.7, 2.8, 0.7);
       const cap = new Mesh3D({ geometry: createSphereGeo(0.45, 10, 8), material: glowCyan });
       cap.position.set(cx + dx, 3.0, cz + dz);
       this.view3d.root.addChild(cap);
@@ -1481,7 +1695,7 @@ export class CityHub3D {
       const r = 3.1;
       const seg = new Mesh3D({
         geometry: createSphereGeo(i === 0 ? 0.56 : 0.44 - i * 0.025, 12, 8),
-        material: new Material3D({ baseColor: i % 2 === 0 ? 0x22d3ee : 0x38bdf8, roughness: 0.2, metallic: 0.2 }),
+        material: new Material3D({ baseColor: i % 2 === 0 ? 0x8ead83 : 0xa9c8da, roughness: 0.35, metallic: 0.05, passes: { outline: true } }),
         castShadow: true,
       });
       seg.position.set(Math.cos(a) * r, Math.sin(i * 0.7) * 0.2, Math.sin(a) * r);
@@ -1491,7 +1705,7 @@ export class CityHub3D {
 
     const orb = new Mesh3D({
       geometry: createSphereGeo(0.65, 14, 10),
-      material: new Material3D({ baseColor: 0xfacc15, roughness: 0.15, metallic: 0.2 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.25, metallic: 0.05, passes: { outline: true } }),
       castShadow: true,
     });
     orb.position.set(cx, 1.1, cz);
@@ -1499,11 +1713,12 @@ export class CityHub3D {
 
     const sign = new Mesh3D({
       geometry: createBoxGeo(3.2, 0.78, 0.2),
-      material: new Material3D({ baseColorTexture: this.tex.signSnake, roughness: 0.35, metallic: 0.2 }),
+      material: new Material3D({ baseColorTexture: this.tex.signSnake, roughness: 0.4, metallic: 0.1 }),
       castShadow: true,
     });
     sign.position.set(cx, 3.9, cz);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 3.9, cz, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.13, 0.83, 0.93, 0.82]);
     this.landmarks.push({ id: 'neon-snake', x: cx, z: cz, maxY: 4.8, hitRadius: 6.2, ringMesh: ring });
@@ -1512,27 +1727,29 @@ export class CityHub3D {
   private buildBrickBlitzArcade(cx: number, cz: number): void {
     const pad = new Mesh3D({
       geometry: createBoxGeo(12.2, 0.16, 11.2),
-      material: new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.75, metallic: 0.1 }),
+      material: new Material3D({ baseColorTexture: this.tex.plazaStone, roughness: 0.82, metallic: 0.0, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     pad.position.set(cx, 0.08, cz);
     this.view3d.root.addChild(pad);
+    this.sketch.addBox(cx, 0.08, cz, 12.2, 0.16, 11.2);
 
-    // Stacked 3D Colorful Brick Wall Sculpture
-    const brickColors = [0xf43f5e, 0xf97316, 0xfacc15, 0x4ade80, 0x38bdf8];
+    // Stacked 3D Pastel Brick Wall Sculpture
+    const brickColors = [0xd98b70, 0xe7c96d, 0x8ead83, 0xa9c8da, 0xf2e3b5];
     for (let row = 0; row < 4; row++) {
-      const mat = new Material3D({ baseColor: brickColors[row], roughness: 0.3, metallic: 0.15 });
+      const mat = new Material3D({ baseColor: brickColors[row], roughness: 0.45, metallic: 0.05, extraBits: [inkHatchBit] });
       for (let col = -2; col <= 2; col++) {
         if ((row + col) % 4 === 0) continue;
         const b = new Mesh3D({ geometry: createBoxGeo(1.5, 0.55, 0.9), material: mat, castShadow: true });
         b.position.set(cx + col * 1.7, 1.6 + row * 0.65, cz - 2.6);
         this.view3d.root.addChild(b);
+        this.sketch.addBox(cx + col * 1.7, 1.6 + row * 0.65, cz - 2.6, 1.5, 0.55, 0.9, 0.04);
       }
     }
 
     this.brickPaddle = new Mesh3D({
       geometry: createBoxGeo(2.6, 0.36, 0.75),
-      material: new Material3D({ baseColor: 0x38bdf8, roughness: 0.25, metallic: 0.4 }),
+      material: new Material3D({ baseColor: 0xa9c8da, roughness: 0.4, metallic: 0.1, passes: { outline: true } }),
       castShadow: true,
     });
     this.brickPaddle.position.set(cx, 0.45, cz + 2.8);
@@ -1540,7 +1757,7 @@ export class CityHub3D {
 
     this.brickBall = new Mesh3D({
       geometry: createSphereGeo(0.42, 12, 8),
-      material: new Material3D({ baseColor: 0xfef08a, roughness: 0.15, metallic: 0.1 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.25, metallic: 0.05, passes: { outline: true } }),
       castShadow: true,
     });
     this.brickBall.position.set(cx, 0.95, cz);
@@ -1548,11 +1765,12 @@ export class CityHub3D {
 
     const sign = new Mesh3D({
       geometry: createBoxGeo(3.2, 0.78, 0.2),
-      material: new Material3D({ baseColorTexture: this.tex.signBricks, roughness: 0.35, metallic: 0.2 }),
+      material: new Material3D({ baseColorTexture: this.tex.signBricks, roughness: 0.4, metallic: 0.1 }),
       castShadow: true,
     });
     sign.position.set(cx, 4.9, cz - 2.6);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 4.9, cz - 2.6, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.96, 0.38, 0.72, 0.82]);
     this.landmarks.push({ id: 'brick-blitz', x: cx, z: cz, maxY: 5.6, hitRadius: 6.2, ringMesh: ring });
@@ -1561,28 +1779,29 @@ export class CityHub3D {
   private buildAstroLaunchpad(cx: number, cz: number): void {
     const pad = new Mesh3D({
       geometry: createCylinderGeo(4.8, 5.2, 0.28, 24, 'y', true),
-      material: new Material3D({ baseColor: 0x1e1b4b, roughness: 0.45, metallic: 0.4 }),
+      material: new Material3D({ baseColor: 0x334a6c, roughness: 0.65, metallic: 0.1, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     pad.position.set(cx, 0.18, cz);
     this.view3d.root.addChild(pad);
+    this.sketch.addRing(cx, 0.34, cz, 4.82, 20);
 
     this.astroRocket = new Container3D();
     const hull = new Mesh3D({
       geometry: createCylinderGeo(0.75, 0.95, 3.8, 16, 'y', true),
-      material: new Material3D({ baseColor: 0xf8fafc, roughness: 0.25, metallic: 0.35 }),
+      material: new Material3D({ baseColor: 0xfffdf7, roughness: 0.4, metallic: 0.1, passes: { outline: true }, extraBits: [inkHatchBit] }),
       castShadow: true,
     });
     hull.position.y = 2.2;
     const cone = new Mesh3D({
       geometry: createCylinderGeo(0.05, 0.78, 1.5, 16, 'y', true),
-      material: new Material3D({ baseColor: 0x7c3aed, roughness: 0.3, metallic: 0.3 }),
+      material: new Material3D({ baseColor: 0xd98b70, roughness: 0.45, metallic: 0.1, passes: { outline: true } }),
       castShadow: true,
     });
     cone.position.y = 4.85;
     const booster = new Mesh3D({
       geometry: createSphereGeo(0.65, 12, 8),
-      material: new Material3D({ baseColor: 0xf97316, roughness: 0.15, metallic: 0.0 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.2, metallic: 0.0 }),
     });
     booster.position.y = 0.25;
     this.astroRocket.addChild(hull);
@@ -1593,33 +1812,35 @@ export class CityHub3D {
 
     const sign = new Mesh3D({
       geometry: createBoxGeo(3.2, 0.78, 0.2),
-      material: new Material3D({ baseColorTexture: this.tex.signAstro, roughness: 0.35, metallic: 0.2 }),
+      material: new Material3D({ baseColorTexture: this.tex.signAstro, roughness: 0.4, metallic: 0.1 }),
       castShadow: true,
     });
     sign.position.set(cx, 6.2, cz);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 6.2, cz, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.65, 0.54, 0.98, 0.84]);
     this.landmarks.push({ id: 'astro-blaster', x: cx, z: cz, maxY: 6.8, hitRadius: 6.2, ringMesh: ring });
   }
 
   private buildTower2048Plaza(cx: number, cz: number): void {
-    const colors = [0xfde68a, 0xfb923c, 0x4ade80, 0x38bdf8];
+    const colors = [0xf2e3b5, 0xd98b70, 0x8ead83, 0xa9c8da];
     for (let i = 0; i < 3; i++) {
       const sz = 3.2 - i * 0.55;
       const cube = new Mesh3D({
         geometry: createBoxGeo(sz, sz * 0.68, sz),
-        material: new Material3D({ baseColor: colors[i], roughness: 0.32, metallic: 0.15 }),
+        material: new Material3D({ baseColor: colors[i], roughness: 0.48, metallic: 0.05, extraBits: [inkHatchBit] }),
         castShadow: true,
       });
       cube.position.set(cx, 0.8 + i * 1.65, cz);
       cube.rotation.y = i * 0.35;
       this.view3d.root.addChild(cube);
+      if (i === 0) this.sketch.addBox(cx, 0.8, cz, sz, sz * 0.68, sz);
     }
 
     this.cube2048Top = new Mesh3D({
       geometry: createBoxGeo(1.75, 1.75, 1.75),
-      material: new Material3D({ baseColor: 0xa855f7, roughness: 0.25, metallic: 0.2 }),
+      material: new Material3D({ baseColor: 0xa9c8da, roughness: 0.35, metallic: 0.1, passes: { outline: true } }),
       castShadow: true,
     });
     this.cube2048Top.position.set(cx, 5.4, cz);
@@ -1632,6 +1853,7 @@ export class CityHub3D {
     });
     sign.position.set(cx, 6.9, cz);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 6.9, cz, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.96, 0.62, 0.04, 0.84]);
     this.landmarks.push({ id: 'city-2048', x: cx, z: cz, maxY: 7.4, hitRadius: 6.2, ringMesh: ring });
@@ -1640,15 +1862,16 @@ export class CityHub3D {
   private buildTrafficDashCrossing(cx: number, cz: number): void {
     const road = new Mesh3D({
       geometry: createBoxGeo(11.4, 0.14, 5.2),
-      material: new Material3D({ baseColorTexture: this.tex.roadAsphalt, roughness: 0.75, metallic: 0.05 }),
+      material: new Material3D({ baseColorTexture: this.tex.roadAsphalt, roughness: 0.78, metallic: 0.02, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     road.position.set(cx, 0.12, cz);
     this.view3d.root.addChild(road);
+    this.sketch.addBox(cx, 0.12, cz, 11.4, 0.14, 5.2);
 
     this.dashCar = new Mesh3D({
       geometry: createBoxGeo(2.2, 1.0, 1.2),
-      material: new Material3D({ baseColor: 0xfacc15, roughness: 0.35, metallic: 0.2 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.45, metallic: 0.08, passes: { outline: true } }),
       castShadow: true,
     });
     this.dashCar.position.set(cx, 0.75, cz);
@@ -1656,11 +1879,12 @@ export class CityHub3D {
 
     const hero = new Mesh3D({
       geometry: createBoxGeo(1.1, 1.25, 1.1),
-      material: new Material3D({ baseColor: 0x34d399, roughness: 0.35, metallic: 0.1 }),
+      material: new Material3D({ baseColor: 0x8ead83, roughness: 0.45, metallic: 0.05, extraBits: [inkHatchBit] }),
       castShadow: true,
     });
     hero.position.set(cx, 0.8, cz + 3.6);
     this.view3d.root.addChild(hero);
+    this.sketch.addBox(cx, 0.8, cz + 3.6, 1.1, 1.25, 1.1);
 
     const sign = new Mesh3D({
       geometry: createBoxGeo(3.2, 0.78, 0.2),
@@ -1669,6 +1893,7 @@ export class CityHub3D {
     });
     sign.position.set(cx, 4.2, cz - 3.2);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 4.2, cz - 3.2, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.2, 0.83, 0.6, 0.84]);
     this.landmarks.push({ id: 'traffic-dash', x: cx, z: cz, maxY: 5.2, hitRadius: 6.2, ringMesh: ring });
@@ -1677,21 +1902,22 @@ export class CityHub3D {
   private buildCyberWhackCarnival(cx: number, cz: number): void {
     const stage = new Mesh3D({
       geometry: createBoxGeo(9.6, 0.35, 9.6),
-      material: new Material3D({ baseColor: 0x4c0519, roughness: 0.5, metallic: 0.2 }),
+      material: new Material3D({ baseColor: 0xd98b70, roughness: 0.65, metallic: 0.05, extraBits: [inkHatchBit] }),
       receiveShadow: true,
     });
     stage.position.set(cx, 0.2, cz);
     this.view3d.root.addChild(stage);
+    this.sketch.addBox(cx, 0.2, cz, 9.6, 0.35, 9.6);
 
     for (const [dx, dz, col] of [
-      [-2.2, -2.2, 0x38bdf8],
-      [2.2, -2.2, 0xfacc15],
-      [-2.2, 2.2, 0xfb7185],
-      [2.2, 2.2, 0x38bdf8],
+      [-2.2, -2.2, 0xa9c8da],
+      [2.2, -2.2, 0xe7c96d],
+      [-2.2, 2.2, 0xefcdbe],
+      [2.2, 2.2, 0xa9c8da],
     ] as Array<[number, number, number]>) {
       const bot = new Mesh3D({
         geometry: createCylinderGeo(0.7, 0.75, 1.4, 12, 'y', true),
-        material: new Material3D({ baseColor: col, roughness: 0.3, metallic: 0.3 }),
+        material: new Material3D({ baseColor: col, roughness: 0.45, metallic: 0.05, passes: { outline: true }, extraBits: [inkHatchBit] }),
         castShadow: true,
       });
       bot.position.set(cx + dx, 1.05, cz + dz);
@@ -1701,12 +1927,12 @@ export class CityHub3D {
     this.whackMallet = new Container3D();
     const handle = new Mesh3D({
       geometry: createCylinderGeo(0.14, 0.14, 3.0, 10, 'y', true),
-      material: new Material3D({ baseColor: 0xfde047, roughness: 0.4, metallic: 0.2 }),
+      material: new Material3D({ baseColor: 0xe7c96d, roughness: 0.45, metallic: 0.1, passes: { outline: true } }),
     });
     handle.position.y = 1.5;
     const head = new Mesh3D({
       geometry: createCylinderGeo(0.75, 0.75, 1.8, 14, 'z', true),
-      material: new Material3D({ baseColor: 0xf43f5e, roughness: 0.3, metallic: 0.25 }),
+      material: new Material3D({ baseColor: 0xc97f67, roughness: 0.45, metallic: 0.1, passes: { outline: true } }),
       castShadow: true,
     });
     head.position.y = 2.9;
@@ -1722,6 +1948,7 @@ export class CityHub3D {
     });
     sign.position.set(cx, 5.2, cz - 3.2);
     this.view3d.root.addChild(sign);
+    this.sketch.addBox(cx, 5.2, cz - 3.2, 3.2, 0.78, 0.2);
 
     const ring = this.createSelectionRing(cx, cz, 6.2, [0.98, 0.44, 0.52, 0.84]);
     this.landmarks.push({ id: 'cyber-whack', x: cx, z: cz, maxY: 5.8, hitRadius: 6.2, ringMesh: ring });
@@ -1767,9 +1994,9 @@ export class CityHub3D {
       [-25.5, -35.5], [-5.5, -35.5], [17.5, -35.5], [37.5, -35.5],
     ];
 
-    const trunkMat = new Material3D({ baseColor: 0x78350f, metallic: 0.0, roughness: 0.9 });
-    const leafMatA = new Material3D({ baseColor: 0x3f7d20, metallic: 0.0, roughness: 0.85 });
-    const leafMatB = new Material3D({ baseColor: 0x529930, metallic: 0.0, roughness: 0.82 });
+    const trunkMat = new Material3D({ baseColor: 0xa88a74, metallic: 0.0, roughness: 0.9, passes: { outline: true }, extraBits: [inkHatchBit] });
+    const leafMatA = new Material3D({ baseColor: 0x8ead83, metallic: 0.0, roughness: 0.88, passes: { outline: true }, extraBits: [inkHatchBit] });
+    const leafMatB = new Material3D({ baseColor: 0x76987a, metallic: 0.0, roughness: 0.85, passes: { outline: true }, extraBits: [inkHatchBit] });
 
     for (let i = 0; i < spots.length; i++) {
       const [x, z] = spots[i];
@@ -1800,7 +2027,7 @@ export class CityHub3D {
   }
 
   private buildClouds(): void {
-    this.cloudMat = new Material3D({ baseColor: 0xfffdf7, metallic: 0.0, roughness: 0.95 });
+    this.cloudMat = new Material3D({ baseColor: 0xfffdf7, metallic: 0.0, roughness: 0.95, passes: { outline: true } });
     const positions: Array<[number, number, number, number]> = [
       [-28, 22.5, -18, 0.45],
       [10, 24.5, -24, 0.35],
@@ -1856,6 +2083,8 @@ export class CityHub3D {
     if (this.cloudMat) {
       this.cloudMat.baseColor = lerpHex(0xfffdf7, 0x3b4a6e, t);
     }
+    this.sketchLineMat.baseColor = lerpHex(0x292929, 0xa9bee6, t);
+    this.sketchLineMat.alpha = 0.72 + (0.36 - 0.72) * t;
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
